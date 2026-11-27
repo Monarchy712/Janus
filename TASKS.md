@@ -23,7 +23,7 @@ Schedule and cuts per ADR-002; see docs/DECISIONS.md.
 - [ ] P1-T3 Checkpoints — owner: — started: — done: — evidence:
 
 ## P2 Replay infrastructure — Nov 28
-- [ ] P2-T1 ReplayRouter — owner: — started: — done: — evidence:
+- [x] P2-T1 ReplayRouter — owner: Claude — started: 2026-11-27 — done: 2026-11-27 — evidence: `forge test --match-contract ReplayRouterTest` → `[PASS] testFuzz_settlement(uint256) (runs: 256)` (U-05, asserts V-01 after every event), `[PASS] test_modify_swap_donate_settle()`, `[PASS] test_simulate_reverts_with_result_and_commits_nothing()`, `[PASS] test_onlyOwner()`; `4 passed; 0 failed`
 - [ ] P2-T2 TapeReader — owner: — started: — done: — evidence:
 - [ ] P2-T3 Hookless TapeReplay with naive exact-input swaps — owner: — started: — done: — evidence:
 
