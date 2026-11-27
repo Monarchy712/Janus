@@ -29,7 +29,7 @@ Schedule and cuts per ADR-002; see docs/DECISIONS.md.
 
 ## P3 Calibration — Nov 29 (GO/NO-GO end of day)
 - [x] P3-T1 Classifier — owner: Claude — started: 2026-11-27 — done: 2026-11-27 — evidence: synthetic tests first (`forge test --match-contract SelfReplayTest`): `[PASS] test_classifier_allModes()` (reference swaps EXACT_IN, EXACT_OUT, LIMIT, LIMIT out of range, ZERO_MOVE, EXACT_IN, EXACT_OUT all classified as intended; end checkpoint 0 mismatched fields), `[PASS] test_classifier_limit_notTautological()` (0.1% wrong liquidity: LIMIT trial reaches the recorded price but FAILs on amounts), `[PASS] test_classifier_perturbedEvent_firstDiff()` (amount1), `[PASS] test_classifier_feeState()` (FEE_STATE before simulation); Step 0: ADR-003 #12 closed (VERIFICATION_LEDGER re-verification), summaries uncapped, every checkpoint record written
-- [ ] P3-T2 Full calibration — owner: — started: — done: — evidence:
+- [x] P3-T2 Full calibration — owner: Claude — started: 2026-11-27 — done: 2026-11-27 — evidence: `forge test --match-contract CalibrateTest -vv` → `[PASS] test_calibrate_hookless_exact()`; 7,478 swaps: EXACT_IN 6,673, EXACT_OUT 805, FAIL 0; checkpoints 15/15 match (I-06); rawHash run1 = run2 = 0x2191f069…a311; ~4.2 s/run; reports/calibration/0x91891dfd…b0e0/calibration.json. GO (ADR-009)
 - [ ] ~~P3-T3 Trace validation (optional)~~ — CUT (ADR-002)
 
 ## P4 Hooks — Nov 30

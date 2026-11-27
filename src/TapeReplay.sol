@@ -469,7 +469,7 @@ abstract contract TapeReplay is Test, TapeReader {
             vm.writeLine(
                 swapsPath,
                 string.concat(
-                    '{"index":"', vm.toString(index), '","cls":"', MODE_NAMES[cls], '","amountSpecified":"',
+                    '{"index":"', vm.toString(index), '","mode":"', MODE_NAMES[cls], '","amountSpecified":"',
                     vm.toString(win.amountSpecified), '","sqrtPriceLimitX96":"', vm.toString(win.limit), '","zeroForOne":',
                     zf ? "true" : "false", "}"
                 )

@@ -174,3 +174,18 @@ Format (from docs/IMPLEMENTATION_PLAN.md): `## ADR-NNN Title — Date — Status
 - **Decision:** Part C gains a rule: the pool's Initialize block must be within **5,200,000 blocks (~60 days)** of the finalized block. `pool validate` checks it right after the ADR-007 binary search and **before any swap counting**; a pool that fails it is rejected with `swapCount: "not counted"`. Discovery's 30/60-day window satisfies it by construction. Before a tape build, the estimated windows and time at the measured rate are printed. Tape timestamps come from each log's `blockTimestamp`; the formula `ts = blockNumber + 1730748359` is only a cross-check, and mismatches are reported in `meta.json` (`timestamps.formulaMismatches`).
 - **Evidence (file@commit):** `cli/commands/pool-validate.ts` (`MAX_HISTORY_SPAN`), `cli/test/pool-validate.test.ts` "ADR-008 history span" (rejects 5,200,001 with zero `eth_getLogs` calls; accepts exactly 5,200,000).
 - **Consequences:** The primary pool is rejected on span (see ADR-005). Its stopped swap counts are discarded.
+
+## ADR-009 Phase 3 go/no-go: GO
+- **Date:** 2026-11-27 (deadline was end of Nov 29)
+- **Status:** Accepted — GO
+- **Context:** CALIBRATION_SPEC pass criteria, no tolerances: every Swap classifies (no FAIL); every other event replays; every checkpoint matches exactly; two runs give the same raw hash. Tape `tapes/0x91891dfd…b0e0` (ADR-005), tapeHash `0x475c4ef25cce71420ed55ec57353ddc2c00158cdae836551c567b189517d966c`.
+- **Decision:** GO. Evidence (`JANUS_TAPE_DIR` default → `forge test --match-contract CalibrateTest -vv`, `[PASS] test_calibrate_hookless_exact()`):
+  - events 7,499; swaps 7,478: **EXACT_IN 6,673, EXACT_OUT 805, LIMIT 0, ZERO_MOVE 0, FAIL 0**; MODIFY 20 with 0 failures; V-01 violations 0.
+  - checkpoints: **15/15 compared, 0 mismatches** in every category (slot0 + liquidity + fee growth globals; 97 tick records; 30 bitmap words; 16 position records); fee growth is non-zero, so the comparison is not vacuous (the Phase 2 naive replay of the same tape mismatched at all 15).
+  - raw hash run 1 = run 2 = `0x2191f0698042d455822bdeed88b431e8ad8139c8cd64247c6c9fc38ea8e8a311` (covers per-event outcome, slot0, liquidity and fee-growth globals).
+  - runtime ~4.2 s per run (9.56B gas for both runs; 210 MB max RSS).
+  - The Phase 2 hypothesis holds: naive FAIL #43 is EXACT_OUT (`amountSpecified` = +288150543932342040, zeroForOne).
+  - Outputs: `reports/calibration/0x91891dfd…b0e0/{calibration.json, swaps.jsonl (7,478 lines, TWIN input), checkpoints.jsonl, fails.jsonl}`.
+  - Tests I-03, I-06, D-01 green; the classifier's synthetic tests (P3-T1) cover LIMIT and ZERO_MOVE, which this tape does not exercise.
+- **Evidence (file@commit):** the files above at the commit that adds this ADR.
+- **Consequences:** Continue with P4-T1. The MVP-C / prefix fallback (ADR-002) is not needed. The real tape exercises only EXACT_IN/EXACT_OUT; LIMIT/ZERO_MOVE, DONATE and PFEE are covered only synthetically.
