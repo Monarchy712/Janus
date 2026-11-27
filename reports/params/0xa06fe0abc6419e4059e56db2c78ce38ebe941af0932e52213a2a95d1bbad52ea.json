@@ -1,0 +1,49 @@
+{
+  "schema": "janus.params/0.1",
+  "tape": "0xa06fe0abc6419e4059e56db2c78ce38ebe941af0932e52213a2a95d1bbad52ea",
+  "tapeHash": "0x8d91e327530508d2ad77bc11aec5387477a40960227852eeaa29877306a561b9",
+  "benchFrom": "62853800",
+  "benchFromEventIndex": 1356,
+  "preBenchSwaps": 1352,
+  "poolFee": 100,
+  "tickSpacing": 1,
+  "ewma": {
+    "alphaBps": 1000,
+    "n": 1352,
+    "p10": "95011578",
+    "p25": "115009462",
+    "p50": "143588817",
+    "p75": "176577624",
+    "p90": "208394079"
+  },
+  "hook": {
+    "baseFee": 100,
+    "minFee": 20,
+    "maxFee": 400,
+    "kPipsPerTick": "2",
+    "kRaw": "1.6469",
+    "alphaBps": 1000,
+    "ewmaRef": "143588817"
+  },
+  "excursion": {
+    "cooldownBlocks": 300,
+    "n": 1352,
+    "p50": 155,
+    "p75": 420,
+    "p90": 932,
+    "p99": 1537
+  },
+  "strategy": {
+    "width": 1537,
+    "margin": 1117,
+    "cooldown": 300
+  },
+  "rules": [
+    "benchFrom = block of tape event ⌊total/2⌋ (ADR-013)",
+    "EWMA = CuratedRangeHook state after every swap with block < benchFrom; percentile = sorted[⌊q·(n−1)⌋]",
+    "baseFee = pool fee; minFee = baseFee/5; maxFee = 4·baseFee; EWMA_ref = median",
+    "k = (baseFee − minFee)·1e6/(median − p10), 2 significant figures, nearest integer, ≥ 1",
+    "excursion = max |Δtick| over swaps in (b, b+cooldown] after each pre-bench swap",
+    "width = max(10·tickSpacing, p99 excursion rounded up to the spacing); margin = width − p75 excursion (ADR-027)"
+  ]
+}

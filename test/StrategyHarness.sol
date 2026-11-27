@@ -7,6 +7,7 @@ import {IStrategy} from "../src/strategies/IStrategy.sol";
 /// @notice Shared harness for strategy and matrix runs on the ADR-005 tape.
 abstract contract StrategyHarness is StrategyRunner {
     string constant TAPE = "tapes/0x91891dfdad067e0b5e35d0ed2e8d965568c46e484619bda77ce6342a74dfb0e0";
+    string internal benchTape; // ADR-027: tape for _runGeneric (set by BenchmarkTest from JANUS_RUN_JSON); empty = TAPE
 
     // CuratedRangeHook parameters for this pool (ADR-012)
     uint24 constant CR_BASE = 2500; // historical static fee
@@ -94,7 +95,7 @@ abstract contract StrategyHarness is StrategyRunner {
         runId = rid;
         setBandAtBench = setBand;
         noReports = true;
-        _setUpTwin(TAPE, artifact);
+        _setUpTwin(bytes(benchTape).length == 0 ? TAPE : benchTape, artifact); // ADR-027: any tape via the CLI
         if (benchFrom == 0) benchFrom = _defaultBenchFrom();
         feeBenchFrom = benchFrom;
         anchored = anchoredRun;

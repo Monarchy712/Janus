@@ -23,6 +23,7 @@ contract BenchmarkTest is StrategyHarness {
         anchoredRun = vm.parseJsonBool(j, ".anchored");
         budgetBps = vm.parseJsonUint(j, ".budgetBps");
         benchFrom = uint64(vm.parseJsonUint(j, ".benchFrom")); // 0 = default (event at 50% of the tape)
+        if (vm.keyExistsJson(j, ".tape")) benchTape = vm.parseJsonString(j, ".tape"); // ADR-027 (Vm.sol:982)
         int24 w = int24(vm.parseJsonInt(j, ".strategyArgs.width"));
         IStrategy s;
         if (keccak256(bytes(strat)) == keccak256("StaticRange")) {

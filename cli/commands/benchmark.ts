@@ -1,11 +1,11 @@
 import { spawnSync } from "node:child_process";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
-import { basename, join } from "node:path";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { basename, dirname, join, relative, resolve } from "node:path";
 import Ajv2020Module from "ajv/dist/2020.js";
 import { encodeAbiParameters, getAddress, keccak256, slice, stringToBytes, type Hex } from "viem";
 import { canonicalHash } from "../lib/canonical.js";
 import { RPC_ENV_VARS } from "../lib/chains.js";
-import { codeBinding } from "../lib/codebinding.js";
+import { CODE_PATHS, codeBinding } from "../lib/codebinding.js";
 import { log } from "../lib/log.js";
 import { arbIdentity, computeSegment, headline, type Headline, type IdentityReport, type Metrics } from "../metrics/compute.js";
 import { readRaw } from "../metrics/raw.js";
@@ -62,7 +62,10 @@ export function encodeHookArgs(h: HookCfg): Hex {
 export interface BenchCfg {
   tape: string;
   benchFrom: string;
-  withdrawalBlock: string;
+  /** block splitting pre/post-withdrawal segments; null = no split (only the "full" segment) */
+  withdrawalBlock: string | null;
+  /** ADR-027: output files (default reports/results.json, reports/tearsheet.json) */
+  outputs?: { results: string; tearsheet: string };
   anchored: boolean;
   budgetBps: string;
   gasPriceWei: string;
@@ -120,6 +123,7 @@ export function runForge(cfg: BenchCfg, run: RunCfg): void {
     anchored: cfg.anchored,
     budgetBps: cfg.budgetBps,
     benchFrom: cfg.benchFrom,
+    tape: cfg.tape, // ADR-027: the harness replays this tape (default: the ADR-005 tape)
   });
   const args = ["test", "--match-contract", "BenchmarkTest", "--match-test", "test_benchmark_run"];
   log("benchmark.forge", { run: run.id, args });
@@ -130,6 +134,11 @@ export function runForge(cfg: BenchCfg, run: RunCfg): void {
 }
 
 const SEGMENTS = ["full", "preWithdrawal", "postWithdrawal"] as const;
+type Segment = (typeof SEGMENTS)[number];
+/** Segments of a config: the withdrawal split only when a withdrawal block is configured. */
+export function segmentsOf(cfg: BenchCfg): Segment[] {
+  return cfg.withdrawalBlock === null || cfg.withdrawalBlock === undefined ? ["full"] : [...SEGMENTS];
+}
 
 /** ADR-019 identity report as decimal strings (token1 wei at the historical price). */
 function identityJson(i: IdentityReport) {
@@ -146,17 +155,19 @@ export function computeResults(cfg: BenchCfg) {
   const tapeName = basename(cfg.tape);
   const meta = JSON.parse(readFileSync(join(cfg.tape, "meta.json"), "utf8"));
   const toBlock = BigInt(meta.toBlock);
-  const w = BigInt(cfg.withdrawalBlock);
+  const segs = segmentsOf(cfg);
+  const sym = { sym0: String(meta.tokens?.[0]?.symbol ?? "token0"), sym1: String(meta.tokens?.[1]?.symbol ?? "token1") };
   const runs = cfg.runs.map((run) => {
     const { header, recs } = readRaw(join("reports/raw", tapeName, `${run.id}.jsonl`));
     const bind = JSON.parse(readFileSync(join("reports/raw", tapeName, `${run.id}.run.json`), "utf8"));
     const bench = BigInt(header.benchFrom);
-    const base = { budget0: BigInt(header.budget0), budget1: BigInt(header.budget1), gasPriceWei: BigInt(cfg.gasPriceWei) };
-    const metrics: Record<(typeof SEGMENTS)[number], Metrics> = {
-      full: computeSegment(recs, { ...base, from: bench, to: toBlock, isFullWindow: true }),
-      preWithdrawal: computeSegment(recs, { ...base, from: bench, to: w - 1n, isFullWindow: true }),
-      postWithdrawal: computeSegment(recs, { ...base, from: w, to: toBlock, isFullWindow: false }),
-    };
+    const base = { budget0: BigInt(header.budget0), budget1: BigInt(header.budget1), gasPriceWei: BigInt(cfg.gasPriceWei), ...sym };
+    const metrics: Partial<Record<Segment, Metrics>> = { full: computeSegment(recs, { ...base, from: bench, to: toBlock, isFullWindow: true }) };
+    if (cfg.withdrawalBlock !== null && cfg.withdrawalBlock !== undefined) {
+      const w = BigInt(cfg.withdrawalBlock);
+      metrics.preWithdrawal = computeSegment(recs, { ...base, from: bench, to: w - 1n, isFullWindow: true });
+      metrics.postWithdrawal = computeSegment(recs, { ...base, from: w, to: toBlock, isFullWindow: false });
+    }
     // integrity: the raw file must be exactly what the forge run hashed (catches files overwritten by another writer)
     let chain: Hex = `0x${"0".repeat(64)}`;
     for (const line of readFileSync(join("reports/raw", tapeName, `${run.id}.jsonl`), "utf8").replace(/\n$/, "").split("\n")) {
@@ -172,12 +183,12 @@ export function computeResults(cfg: BenchCfg) {
     if (c.run.hook.name === "FixedFeeHook") continue;
     const b = runs.find((x) => x.run.hook.name === "FixedFeeHook" && x.run.strategy === c.run.strategy);
     if (!b) throw new Error(`no FixedFeeHook baseline for strategy ${c.run.strategy}`);
-    for (const seg of SEGMENTS) headlines.push(headline(c.metrics[seg], b.metrics[seg], c.run.id, b.run.id, seg));
+    for (const seg of segs) headlines.push(headline(c.metrics[seg] as Metrics, b.metrics[seg] as Metrics, c.run.id, b.run.id, seg));
   }
-  return { tapeName, meta, runs, headlines };
+  return { tapeName, meta, runs, headlines, segs };
 }
 
-export function buildTearsheet(cfg: BenchCfg, res: ReturnType<typeof computeResults>) {
+export function buildTearsheet(cfg: BenchCfg, res: ReturnType<typeof computeResults>, configPath = "janus.config.json") {
   const cal = JSON.parse(readFileSync(join("reports/calibration", res.tapeName, "calibration.json"), "utf8"));
   const mh = cal.modeHistogram as Record<string, string>;
   const fidelity = {
@@ -191,7 +202,8 @@ export function buildTearsheet(cfg: BenchCfg, res: ReturnType<typeof computeResu
     tool: {
       version: VERSION,
       gitCommit: sh("git", ["rev-parse", "HEAD"]), // informational only, excluded from the canonical hash (ADR-022)
-      codeBinding: codeBinding([cfg.tape]),
+      // a config other than janus.config.json (already a code path) is bound too (ADR-027)
+      codeBinding: codeBinding((CODE_PATHS as readonly string[]).includes(configPath) ? [cfg.tape] : [cfg.tape, configPath]),
       forgeVersion: sh("forge", ["--version"]).split("\n")[0],
       solc: "0.8.26",
       v4CorePin: m.v4CorePin,
@@ -204,7 +216,7 @@ export function buildTearsheet(cfg: BenchCfg, res: ReturnType<typeof computeResu
     },
     runs: res.runs.map((r) => {
       const flat: Record<string, unknown> = {};
-      for (const seg of SEGMENTS) for (const [k, v] of Object.entries(r.metrics[seg])) flat[`${seg}.${k}`] = v;
+      for (const seg of res.segs) for (const [k, v] of Object.entries(r.metrics[seg] as Metrics)) flat[`${seg}.${k}`] = v;
       return {
         id: r.run.id,
         hook: {
@@ -264,8 +276,11 @@ export function runBenchmark(configPath: string, opts: { skipForge?: boolean } =
     })),
     headlines: res.headlines,
   };
-  writeFileSync("reports/results.json", JSON.stringify(results, null, 2) + "\n");
-  const ts = buildTearsheet(cfg, res);
-  writeFileSync("reports/tearsheet.json", JSON.stringify(ts, null, 2) + "\n");
+  const out = cfg.outputs ?? { results: "reports/results.json", tearsheet: "reports/tearsheet.json" };
+  mkdirSync(dirname(out.results), { recursive: true });
+  mkdirSync(dirname(out.tearsheet), { recursive: true });
+  writeFileSync(out.results, JSON.stringify(results, null, 2) + "\n");
+  const ts = buildTearsheet(cfg, res, relative(process.cwd(), resolve(configPath)));
+  writeFileSync(out.tearsheet, JSON.stringify(ts, null, 2) + "\n");
   return { results, tearsheet: ts };
 }

@@ -1,0 +1,145 @@
+{
+  "tape": "tapes/0xa06fe0abc6419e4059e56db2c78ce38ebe941af0932e52213a2a95d1bbad52ea",
+  "benchFrom": "0",
+  "withdrawalBlock": null,
+  "anchored": true,
+  "budgetBps": "1000",
+  "gasPriceWei": "1000000",
+  "refPriceCsv": null,
+  "outputs": {
+    "results": "reports/pool2/results.json",
+    "tearsheet": "reports/pool2/tearsheet.json"
+  },
+  "derivedParams": {
+    "tapeHash": "0x8d91e327530508d2ad77bc11aec5387477a40960227852eeaa29877306a561b9",
+    "rules": "ADR-027 (cli/lib/params.ts)"
+  },
+  "runs": [
+    {
+      "id": "fixed-static",
+      "hook": {
+        "name": "FixedFeeHook",
+        "artifact": "FixedFeeHook.sol:FixedFeeHook",
+        "flags": "0x08C0",
+        "constructorArgs": {
+          "types": [
+            "address",
+            "uint24",
+            "address[]"
+          ],
+          "values": [
+            "$manager",
+            "100",
+            "$routers"
+          ]
+        }
+      },
+      "strategy": "StaticRange",
+      "strategyArgs": {
+        "width": "1537"
+      }
+    },
+    {
+      "id": "fixed-band",
+      "hook": {
+        "name": "FixedFeeHook",
+        "artifact": "FixedFeeHook.sol:FixedFeeHook",
+        "flags": "0x08C0",
+        "constructorArgs": {
+          "types": [
+            "address",
+            "uint24",
+            "address[]"
+          ],
+          "values": [
+            "$manager",
+            "100",
+            "$routers"
+          ]
+        }
+      },
+      "strategy": "BandRebalance",
+      "strategyArgs": {
+        "width": "1537",
+        "margin": "1117",
+        "cooldown": "300"
+      }
+    },
+    {
+      "id": "curated-static",
+      "hook": {
+        "name": "CuratedRangeHook",
+        "artifact": "CuratedRangeHook.sol:CuratedRangeHook",
+        "flags": "0x08C0",
+        "setBandAtBench": true,
+        "constructorArgs": {
+          "types": [
+            "address",
+            "address",
+            "uint24",
+            "uint24",
+            "uint24",
+            "uint256",
+            "uint256",
+            "uint256",
+            "address[]"
+          ],
+          "values": [
+            "$manager",
+            "$curator",
+            "100",
+            "20",
+            "400",
+            "2",
+            "1000",
+            "143588817",
+            "$routers"
+          ]
+        }
+      },
+      "strategy": "StaticRange",
+      "strategyArgs": {
+        "width": "1537"
+      }
+    },
+    {
+      "id": "curated-band",
+      "hook": {
+        "name": "CuratedRangeHook",
+        "artifact": "CuratedRangeHook.sol:CuratedRangeHook",
+        "flags": "0x08C0",
+        "setBandAtBench": true,
+        "constructorArgs": {
+          "types": [
+            "address",
+            "address",
+            "uint24",
+            "uint24",
+            "uint24",
+            "uint256",
+            "uint256",
+            "uint256",
+            "address[]"
+          ],
+          "values": [
+            "$manager",
+            "$curator",
+            "100",
+            "20",
+            "400",
+            "2",
+            "1000",
+            "143588817",
+            "$routers"
+          ]
+        }
+      },
+      "strategy": "BandRebalance",
+      "strategyArgs": {
+        "width": "1537",
+        "margin": "1117",
+        "cooldown": "300"
+      }
+    }
+  ]
+}

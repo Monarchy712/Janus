@@ -102,7 +102,14 @@ export function renderReport(input: string, output: string): void {
   const res = JSON.parse(readFileSync(input, "utf8"));
   const cfg = res.config;
   const tapeName = String(cfg.tape).split("/").pop() as string;
-  const w = Number(cfg.withdrawalBlock);
+  // ADR-027: token symbols from the tape; the withdrawal marker and split only when configured
+  const meta = JSON.parse(readFileSync(join(String(cfg.tape), "meta.json"), "utf8"));
+  const S0 = String(meta.tokens?.[0]?.symbol ?? "token0");
+  const S1 = String(meta.tokens?.[1]?.symbol ?? "token1");
+  const hasW = cfg.withdrawalBlock !== null && cfg.withdrawalBlock !== undefined;
+  const w = hasW ? Number(cfg.withdrawalBlock) : undefined;
+  const segs = hasW ? ["full", "preWithdrawal", "postWithdrawal"] : ["full"];
+  const tsPath = String(cfg.outputs?.tearsheet ?? "reports/tearsheet.json");
   const CLS = ["s1", "s2", "s3", "s4"];
   const raws = (res.runs as { id: string }[]).map((r) => ({ id: r.id, ...readRaw(join("reports/raw", tapeName, `${r.id}.jsonl`)) }));
 
@@ -110,7 +117,7 @@ export function renderReport(input: string, output: string): void {
   const price = lineChart(
     "Twin vs historical price (token1 per token0)",
     [{ name: "historical (tape)", cls: "hist", pts: histPts }, ...raws.map((r, i) => ({ name: `${r.id} twin`, cls: CLS[i] as string, pts: r.recs.map((x) => ({ x: Number(x.bn), y: priceF(x.sqrtP) })) }))],
-    { markerX: w, markerLabel: `withdrawal ${w}`, yLabel: "price", yFmt: (v) => v.toFixed(3) },
+    { markerX: w, markerLabel: `withdrawal ${w}`, yLabel: "price", yFmt: (v) => (Math.abs(v) >= 1e5 ? v.toPrecision(4) : v.toFixed(3)) },
   );
   const liq = lineChart(
     "Strategy liquidity over time",
@@ -124,7 +131,7 @@ export function renderReport(input: string, output: string): void {
       cls: CLS[i] as string,
       pts: r.recs.map((x) => ({ x: Number(x.bn), y: Number(((x.fees0Cum + x.unc0) * x.p18) / E18 + x.fees1Cum + x.unc1) / 1e18 })),
     })),
-    { markerX: w, markerLabel: "withdrawal", yLabel: "UNI", yFmt: (v) => v.toFixed(2) },
+    { markerX: w, markerLabel: "withdrawal", yLabel: S1, yFmt: (v) => v.toFixed(2) },
   );
   const groups = (res.headlines as { candidate: string; baseline: string; segment: string; deltaHedgedLpPnl: Metric; decomposition: Record<string, Metric> }[]).map((h) => ({
     name: `${h.candidate} vs ${h.baseline} [${h.segment}]`,
@@ -134,23 +141,23 @@ export function renderReport(input: string, output: string): void {
       { name: "− Δ LVR proxy", cls: "s3", v: -Number(BigInt(h.decomposition["dLvrProxy"]?.value ?? "0")) / 1e18 },
     ],
   }));
-  const bars = barChart("Headline: Δ hedged LP PnL vs FixedFeeHook with the same strategy, decomposed", groups, "UNI");
+  const bars = barChart("Headline: Δ hedged LP PnL vs FixedFeeHook with the same strategy, decomposed", groups, S1);
   const lvrGroups = (res.runs as { id: string; metrics: Record<string, Record<string, Metric>> }[]).map((r) => ({
-    name: `${r.id} — LVR proxy ${uni(r.metrics["full"]?.["lvrProxy"]?.value ?? "0", 3)} UNI (full window)`,
+    name: `${r.id} — LVR proxy ${uni(r.metrics["full"]?.["lvrProxy"]?.value ?? "0", 3)} ${S1} (full window)`,
     bars: [
       { name: "from arbitrage", cls: "s3", v: Number(BigInt(r.metrics["full"]?.["lvrFromArbitrage"]?.value ?? "0")) / 1e18 },
       { name: "from historical trades", cls: "s2", v: Number(BigInt(r.metrics["full"]?.["lvrFromHistoricalTrades"]?.value ?? "0")) / 1e18 },
       { name: "from strategy steps", cls: "s1", v: Number(BigInt(r.metrics["full"]?.["lvrFromStrategySteps"]?.value ?? "0")) / 1e18 },
     ],
   }));
-  const lvrBars = barChart("LVR proxy decomposition per run (where the strategy's ex-fee losses come from)", lvrGroups, "UNI");
+  const lvrBars = barChart("LVR proxy decomposition per run (where the strategy's ex-fee losses come from)", lvrGroups, S1);
   const idRows = (res.runs as { id: string; arbAccountingIdentity: Record<string, string> }[])
     .map((r) => {
       const i = r.arbAccountingIdentity;
       return `<tr><td>${esc(r.id)}</td><td class="num">${esc(i["arbBlocks"] ?? "")}</td><td class="num">${esc(i["violations"] ?? "")}</td><td class="num">${esc(i["maxAbsDustWei"] ?? "")}</td><td class="num">${uni(i["lpExFeeLoss"] ?? "0")}</td><td class="num">${uni(i["arbNetProfit"] ?? "0")}</td><td class="num">${uni(i["arbFeesPaid"] ?? "0")}</td><td class="num">${uni(i["arbProtocolFeesPaid"] ?? "0")}</td><td class="num">${uni(i["arbGrossProfit"] ?? "0")}</td><td class="num">${esc(i["maxAbsBlockResidualWei"] ?? "")}</td></tr>`;
     })
     .join("");
-  const idTable = `<figure><figcaption>Arbitrage accounting identity (all LPs): LP ex-fee loss = arb net profit + fees paid to LPs + fees paid to the protocol</figcaption><div class="tw"><table><thead><tr><th>run</th><th>arb blocks</th><th>violations</th><th>max dust (wei)</th><th>LP ex-fee loss</th><th>arb net profit</th><th>fees to LPs</th><th>fees to protocol</th><th>arb gross</th><th>max residual/block (wei)</th></tr></thead><tbody>${idRows}</tbody></table></div><p class="sub">UNI at the historical price. A higher fee lowers the arbitrageur's net profit but widens the no-arbitrage band, so repricing moves are larger and LPs' gross ex-fee loss (the LVR proxy) rises; most of it returns to LPs as fees.</p></figure>`;
+  const idTable = `<figure><figcaption>Arbitrage accounting identity (all LPs): LP ex-fee loss = arb net profit + fees paid to LPs + fees paid to the protocol</figcaption><div class="tw"><table><thead><tr><th>run</th><th>arb blocks</th><th>violations</th><th>max dust (wei)</th><th>LP ex-fee loss</th><th>arb net profit</th><th>fees to LPs</th><th>fees to protocol</th><th>arb gross</th><th>max residual/block (wei)</th></tr></thead><tbody>${idRows}</tbody></table></div><p class="sub">${esc(S1)} at the historical price. A higher fee lowers the arbitrageur's net profit but widens the no-arbitrage band, so repricing moves are larger and LPs' gross ex-fee loss (the LVR proxy) rises; most of it returns to LPs as fees.</p></figure>`;
 
   const keys = ["lpFeesValue", "lvrProxy", "lvrFromArbitrage", "lvrFromHistoricalTrades", "lvrFromStrategySteps", "hedgedLpPnl", "netLpPnl", "ilVsHodl", "timeInRangeBps", "missedFeesValue", "rebalances", "rebalanceGas", "idleShareAvgBps", "swapGas", "markout_1b", "markout_10b", "markout_60b", "diag_arbProfit"];
   const fmtM = (mt: Metric | undefined) => {
@@ -159,11 +166,11 @@ export function renderReport(input: string, output: string): void {
     return BigInt(mt.value).toLocaleString("en-US");
   };
   let tables = "";
-  for (const seg of ["full", "preWithdrawal", "postWithdrawal"]) {
+  for (const seg of segs) {
     tables += `<h3>${esc(seg)}</h3><div class="tw"><table><thead><tr><th>metric</th><th>unit</th><th>label</th>${(res.runs as { id: string }[]).map((r) => `<th>${esc(r.id)}</th>`).join("")}</tr></thead><tbody>`;
     for (const k of keys) {
       const first = (res.runs[0].metrics[seg] as Record<string, Metric>)[k];
-      tables += `<tr><td>${esc(k)}</td><td>${esc(first?.unit.startsWith("token1") ? "UNI" : first?.unit.startsWith("token0") ? "HYPE" : first?.unit ?? "")}</td><td><span class="tag ${first?.label}">${first?.label}</span></td>`;
+      tables += `<tr><td>${esc(k)}</td><td>${esc(first?.unit.startsWith("token1") ? S1 : first?.unit.startsWith("token0") ? S0 : first?.unit ?? "")}</td><td><span class="tag ${first?.label}">${first?.label}</span></td>`;
       for (const r of res.runs) tables += `<td class="num">${esc(fmtM((r.metrics[seg] as Record<string, Metric>)[k]))}</td>`;
       tables += "</tr>";
     }
@@ -190,7 +197,7 @@ svg{width:100%;height:auto;display:block}.grid{stroke:var(--grid)}.ax{fill:var(-
 code{font-size:12px;word-break:break-all}
 </style></head><body><main>
 <h1>Janus benchmark</h1>
-<p class="sub">Tape <code>${esc(tapeName)}</code> · benchmark from block ${esc(String(res.runs[0]?.metrics?.full ? cfg.benchFrom === "0" ? "default (50% of tape)" : cfg.benchFrom : ""))} · withdrawal split at block ${w}</p>
+<p class="sub">Tape <code>${esc(tapeName)}</code> · benchmark from block ${esc(String(res.runs[0]?.metrics?.full ? cfg.benchFrom === "0" ? "default (50% of tape)" : cfg.benchFrom : ""))}${hasW ? ` · withdrawal split at block ${w}` : ""}</p>
 <div class="labels"><b>Read these results with their labels:</b>
 <span class="pill">counterfactual</span><span class="pill">orderFlowFixed: historical trade sizes, regardless of the hook's fee</span>
 <span class="pill">${cfg.anchored ? "anchored: residual re-anchoring arbitrageur" : "not anchored (orderFlowFixed-only)"}</span>
@@ -201,7 +208,7 @@ code{font-size:12px;word-break:break-all}
 <h2>Headline</h2>${bars}
 <h2>Where LVR comes from</h2>${lvrBars}${idTable}
 <h2>Metrics</h2>${tables}
-<p class="sub">Generated by <code>npm run janus -- report</code> from <code>reports/results.json</code>; the tearsheet with its canonical hash is <code>reports/tearsheet.json</code>.</p>
+<p class="sub">Generated by <code>npm run janus -- report</code> from <code>${esc(input)}</code>; the tearsheet with its canonical hash is <code>${esc(tsPath)}</code>.</p>
 </main></body></html>
 `;
   writeFileSync(output, html);

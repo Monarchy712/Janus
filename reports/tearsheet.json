@@ -2,12 +2,12 @@
   "schema": "janus.tearsheet/0.1",
   "tool": {
     "version": "0.1.0",
-    "gitCommit": "5648c66f0d94e3682f0b82e19119cd210d8c42f9",
+    "gitCommit": "6aa92c3008f7e4aa4c378074c92b09b90ca8ad5b",
     "codeBinding": {
       "paths": {
         "src": "65c0cd987a4997e5a06569695fc5e4cbe2740373",
-        "cli": "d6b44b61a96cfa87ba35f26fc7f76266a533ee99",
-        "test": "c3b38bc3eff03bf48ac39bd58c6a43af98baa161",
+        "cli": "1471a7a57e796c547ba8cb7580a36fa2af37f672",
+        "test": "3585c741126a6dbc47c69d537e622ec162a72411",
         "examples": "f70e12ae741aea0501327fc545f41b573f620837",
         "schemas": "20a9a35973af1112739c2d54dd3ee95dead76640",
         "foundry.toml": "5f134b8f5673542407112343acf3f18ed99ec662",
@@ -2854,6 +2854,6 @@
     "lvr": "REANCHORING (LVR proxy vs historical pool price, not true LVR)"
   },
   "hashes": {
-    "canonicalTearsheetHash": "0xc182aa3cb4f28c37912bc20f72267b1f798d9012a47ad5a708db55845c922076"
+    "canonicalTearsheetHash": "0xfeebe6ff91474ae5ee107550bcfaa8c47559f5cd26cad4aa8cb4d55006de92e6"
   }
 }

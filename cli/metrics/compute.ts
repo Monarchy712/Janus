@@ -9,7 +9,6 @@ export interface Metric {
 export type Metrics = Record<string, Metric>;
 
 const Q128 = 1n << 128n;
-const T1 = "token1 wei (UNI)";
 const m = (value: bigint, unit: string, label: Label): Metric => ({ value: value.toString(), unit, label });
 
 /** value of (x token0, y token1) at price p18, in token1 */
@@ -29,6 +28,9 @@ export interface SegmentOpts {
   budget1: bigint;
   gasPriceWei: bigint;
   isFullWindow: boolean;
+  /** token symbols for unit labels (from the tape's meta.json); default "token0"/"token1" */
+  sym0?: string;
+  sym1?: string;
 }
 
 /** First record at or after chain block `bn` (records are tape blocks). */
@@ -43,6 +45,8 @@ function idxAtOrAfter(recs: Rec[], bn: bigint, lo: number): number {
  * for the full window, the entry record at benchFrom, whose fees are zero). Prices are the historical tape price.
  */
 export function computeSegment(recs: Rec[], o: SegmentOpts): Metrics {
+  const T0 = `token0 wei (${o.sym0 ?? "token0"})`;
+  const T1 = `token1 wei (${o.sym1 ?? "token1"})`;
   const first = recs.findIndex((r) => r.bn >= o.from);
   let last = -1;
   for (let i = recs.length - 1; i >= 0; i--) if ((recs[i] as Rec).bn <= o.to) { last = i; break; }
@@ -108,8 +112,8 @@ export function computeSegment(recs: Rec[], o: SegmentOpts): Metrics {
   );
   const rebalGas = end.rebalanceGas - base.rebalanceGas;
   const out: Metrics = {
-    lpFees0: m(feeCum0(end) - feeCum0(base), "token0 wei (HYPE)", "EXACT"),
-    lpFees1: m(feeCum1(end) - feeCum1(base), "token1 wei (UNI)", "EXACT"),
+    lpFees0: m(feeCum0(end) - feeCum0(base), T0, "EXACT"),
+    lpFees1: m(feeCum1(end) - feeCum1(base), T1, "EXACT"),
     lpFeesValue: m(fees, T1, "REANCHORING"),
     netLpPnl: m(wealthEnd - wealthStart, T1, "ESTIMATED"),
     ilVsHodl: m(val(capital0, capital1, pEnd) - wEnd, T1, "ESTIMATED"),
@@ -121,8 +125,8 @@ export function computeSegment(recs: Rec[], o: SegmentOpts): Metrics {
     rebalanceGas: m(rebalGas, "gas (local EVM)", "EXACT"),
     rebalanceCostWei: m(rebalGas * o.gasPriceWei, "wei of ETH at config gasPriceWei", "ESTIMATED"),
     idleShareAvgBps: m(idleShareSum / n, "bps of strategy value", "ESTIMATED"),
-    idleEnd0: m(end.idle0, "token0 wei (HYPE)", "EXACT"),
-    idleEnd1: m(end.idle1, "token1 wei (UNI)", "EXACT"),
+    idleEnd0: m(end.idle0, T0, "EXACT"),
+    idleEnd1: m(end.idle1, T1, "EXACT"),
     swapGas: m(swapGas, "gas (local EVM)", "EXACT"),
     revertsPerBlock_e6: m(((end.reverts - base.reverts) * 1_000_000n) / n, "reverts per 1e6 tape blocks", "EXACT"),
     blocks: m(n, "tape blocks", "EXACT"),
@@ -148,7 +152,7 @@ export function computeSegment(recs: Rec[], o: SegmentOpts): Metrics {
   out["lvrFromHistoricalTrades"] = m(lvrHist, T1, "REANCHORING");
   out["lvrFromArbitrage"] = m(lvrArb, T1, "REANCHORING");
   out["lvrFromStrategySteps"] = m(lvrStep, T1, "REANCHORING");
-  out["lvrDecompositionResidual"] = m(lvr - (lvrHist + lvrArb + lvrStep), "token1 wei (UNI), integer rounding", "EXACT");
+  out["lvrDecompositionResidual"] = m(lvr - (lvrHist + lvrArb + lvrStep), `${T1}, integer rounding`, "EXACT");
 
   // diagnostics only — never added to LVR (no double counting)
   let arbProfit = 0n;
@@ -173,6 +177,7 @@ export interface Headline {
 
 /** Δ hedged LP PnL vs the FixedFeeHook run with the same strategy (ADR-003 #27). Gas is reported in gas units. */
 export function headline(cand: Metrics, base: Metrics, candidate: string, baseline: string, segment: string): Headline {
+  const T1 = cand["hedgedLpPnl"]?.unit ?? "token1 wei"; // same unit as the compared metrics
   const d = (k: string) => BigInt((cand[k] as Metric).value) - BigInt((base[k] as Metric).value);
   return {
     candidate,

@@ -7,6 +7,7 @@ import { ArchiveError, buildCheckpoints } from "./commands/checkpoints.js";
 import { buildTape } from "./commands/tape-build.js";
 import { runBenchmark, SchemaError } from "./commands/benchmark.js";
 import { renderReport } from "./commands/report.js";
+import { deriveParams, matrixConfig } from "./lib/params.js";
 import { runCalibrate } from "./commands/calibrate.js";
 import { verifyTape } from "./commands/tape-verify.js";
 import { loadDotEnv, rpcUrlFromEnv, UsageError } from "./lib/env.js";
@@ -200,6 +201,25 @@ export function buildProgram(): Command {
           }
           throw e;
         }
+      }),
+    );
+
+  program
+    .command("params")
+    .description("Derive CuratedRangeHook and BandRebalance parameters from a tape's pre-benchmark swaps (ADR-027, offline)")
+    .requiredOption("--tape <dir>", "tape directory")
+    .option("--out <path>", "output file (default reports/params/<tape>.json)")
+    .option("--emit-config <path>", "also write an anchored {FixedFee, CuratedRange} x {StaticRange, BandRebalance} benchmark config")
+    .option("--results <path>", "results file named in the emitted config", "reports/results.json")
+    .option("--tearsheet <path>", "tearsheet file named in the emitted config", "reports/tearsheet.json")
+    .action((o: { tape: string; out?: string; emitConfig?: string; results: string; tearsheet: string }) =>
+      run(async () => {
+        const tapeDir = o.tape.replace(/\/+$/, "");
+        const p = deriveParams(tapeDir);
+        writeJson(o.out ?? `reports/params/${p.tape}.json`, p);
+        if (o.emitConfig) writeJson(o.emitConfig, matrixConfig(tapeDir, p, { results: o.results, tearsheet: o.tearsheet }));
+        process.stdout.write(JSON.stringify(p, null, 2) + "\n");
+        return ExitCode.OK;
       }),
     );
 

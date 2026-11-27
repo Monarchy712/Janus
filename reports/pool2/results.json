@@ -1,0 +1,938 @@
+{
+  "schema": "janus.results/0.1",
+  "config": {
+    "tape": "tapes/0xa06fe0abc6419e4059e56db2c78ce38ebe941af0932e52213a2a95d1bbad52ea",
+    "benchFrom": "0",
+    "withdrawalBlock": null,
+    "anchored": true,
+    "budgetBps": "1000",
+    "gasPriceWei": "1000000",
+    "refPriceCsv": null,
+    "outputs": {
+      "results": "reports/pool2/results.json",
+      "tearsheet": "reports/pool2/tearsheet.json"
+    },
+    "derivedParams": {
+      "tapeHash": "0x8d91e327530508d2ad77bc11aec5387477a40960227852eeaa29877306a561b9",
+      "rules": "ADR-027 (cli/lib/params.ts)"
+    },
+    "runs": [
+      {
+        "id": "fixed-static",
+        "hook": {
+          "name": "FixedFeeHook",
+          "artifact": "FixedFeeHook.sol:FixedFeeHook",
+          "flags": "0x08C0",
+          "constructorArgs": {
+            "types": [
+              "address",
+              "uint24",
+              "address[]"
+            ],
+            "values": [
+              "$manager",
+              "100",
+              "$routers"
+            ]
+          }
+        },
+        "strategy": "StaticRange",
+        "strategyArgs": {
+          "width": "1537"
+        }
+      },
+      {
+        "id": "fixed-band",
+        "hook": {
+          "name": "FixedFeeHook",
+          "artifact": "FixedFeeHook.sol:FixedFeeHook",
+          "flags": "0x08C0",
+          "constructorArgs": {
+            "types": [
+              "address",
+              "uint24",
+              "address[]"
+            ],
+            "values": [
+              "$manager",
+              "100",
+              "$routers"
+            ]
+          }
+        },
+        "strategy": "BandRebalance",
+        "strategyArgs": {
+          "width": "1537",
+          "margin": "1117",
+          "cooldown": "300"
+        }
+      },
+      {
+        "id": "curated-static",
+        "hook": {
+          "name": "CuratedRangeHook",
+          "artifact": "CuratedRangeHook.sol:CuratedRangeHook",
+          "flags": "0x08C0",
+          "setBandAtBench": true,
+          "constructorArgs": {
+            "types": [
+              "address",
+              "address",
+              "uint24",
+              "uint24",
+              "uint24",
+              "uint256",
+              "uint256",
+              "uint256",
+              "address[]"
+            ],
+            "values": [
+              "$manager",
+              "$curator",
+              "100",
+              "20",
+              "400",
+              "2",
+              "1000",
+              "143588817",
+              "$routers"
+            ]
+          }
+        },
+        "strategy": "StaticRange",
+        "strategyArgs": {
+          "width": "1537"
+        }
+      },
+      {
+        "id": "curated-band",
+        "hook": {
+          "name": "CuratedRangeHook",
+          "artifact": "CuratedRangeHook.sol:CuratedRangeHook",
+          "flags": "0x08C0",
+          "setBandAtBench": true,
+          "constructorArgs": {
+            "types": [
+              "address",
+              "address",
+              "uint24",
+              "uint24",
+              "uint24",
+              "uint256",
+              "uint256",
+              "uint256",
+              "address[]"
+            ],
+            "values": [
+              "$manager",
+              "$curator",
+              "100",
+              "20",
+              "400",
+              "2",
+              "1000",
+              "143588817",
+              "$routers"
+            ]
+          }
+        },
+        "strategy": "BandRebalance",
+        "strategyArgs": {
+          "width": "1537",
+          "margin": "1117",
+          "cooldown": "300"
+        }
+      }
+    ]
+  },
+  "runs": [
+    {
+      "id": "fixed-static",
+      "hook": "FixedFeeHook",
+      "strategy": "StaticRange",
+      "labels": {
+        "counterfactual": true,
+        "orderFlowFixed": true,
+        "anchored": true,
+        "backgroundLiquidityExogenous": true,
+        "referencePriceEndogenous": true
+      },
+      "bindings": {
+        "runId": "fixed-static",
+        "hookAddress": "0x44440000000000000000000000000000000008c0",
+        "hookRuntimeCodehash": "0x2718bad2ead14e7b357ba67760db3b69f2ae88284d7dc9118d59083a2755edf6",
+        "strategyRuntimeCodehash": "0x47bdb0bff02c8d590d523fe7ad3eee93fecbfa072c2ff906cd5eccdd3d5fe27f",
+        "benchFrom": "62853800",
+        "budget0": "226016349066386941",
+        "budget1": "2422238235827572416351020",
+        "rawExportHash": "0xa336472c83e1f0243ec38ac645425ca0ad46d9d3c36c92d173c2ae3a5bc3de2e",
+        "swaps": "2709",
+        "arbTrades": "384",
+        "counterfactual": true,
+        "anchored": true
+      },
+      "metrics": {
+        "full": {
+          "lpFees0": {
+            "value": "493363502706204",
+            "unit": "token0 wei (WETH)",
+            "label": "EXACT"
+          },
+          "lpFees1": {
+            "value": "4728508776163308125525",
+            "unit": "token1 wei (VIOR)",
+            "label": "EXACT"
+          },
+          "lpFeesValue": {
+            "value": "9629685771889726516509",
+            "unit": "token1 wei (VIOR)",
+            "label": "REANCHORING"
+          },
+          "netLpPnl": {
+            "value": "-652057583132981676185022",
+            "unit": "token1 wei (VIOR)",
+            "label": "ESTIMATED"
+          },
+          "ilVsHodl": {
+            "value": "660348832880095153845300",
+            "unit": "token1 wei (VIOR)",
+            "label": "ESTIMATED"
+          },
+          "lvrProxy": {
+            "value": "1309669757662635467022877",
+            "unit": "token1 wei (VIOR)",
+            "label": "REANCHORING"
+          },
+          "hedgedLpPnl": {
+            "value": "-1300040071890745740506368",
+            "unit": "token1 wei (VIOR)",
+            "label": "REANCHORING"
+          },
+          "timeInRangeBps": {
+            "value": "3449",
+            "unit": "bps of tape blocks",
+            "label": "EXACT"
+          },
+          "missedFeesValue": {
+            "value": "12950801887452076936442",
+            "unit": "token1 wei (VIOR)",
+            "label": "ESTIMATED"
+          },
+          "rebalances": {
+            "value": "0",
+            "unit": "count",
+            "label": "EXACT"
+          },
+          "rebalanceGas": {
+            "value": "0",
+            "unit": "gas (local EVM)",
+            "label": "EXACT"
+          },
+          "rebalanceCostWei": {
+            "value": "0",
+            "unit": "wei of ETH at config gasPriceWei",
+            "label": "ESTIMATED"
+          },
+          "idleShareAvgBps": {
+            "value": "0",
+            "unit": "bps of strategy value",
+            "label": "ESTIMATED"
+          },
+          "idleEnd0": {
+            "value": "226016349",
+            "unit": "token0 wei (WETH)",
+            "label": "EXACT"
+          },
+          "idleEnd1": {
+            "value": "2422238235827797",
+            "unit": "token1 wei (VIOR)",
+            "label": "EXACT"
+          },
+          "swapGas": {
+            "value": "103434189",
+            "unit": "gas (local EVM)",
+            "label": "EXACT"
+          },
+          "revertsPerBlock_e6": {
+            "value": "0",
+            "unit": "reverts per 1e6 tape blocks",
+            "label": "EXACT"
+          },
+          "blocks": {
+            "value": "1258",
+            "unit": "tape blocks",
+            "label": "EXACT"
+          },
+          "markout_1b": {
+            "value": "-721228732711810477479395",
+            "unit": "token1 wei (VIOR)",
+            "label": "ESTIMATED"
+          },
+          "markout_10b": {
+            "value": "-691492586323243580093066",
+            "unit": "token1 wei (VIOR)",
+            "label": "ESTIMATED"
+          },
+          "markout_60b": {
+            "value": "-778387601735483888132782",
+            "unit": "token1 wei (VIOR)",
+            "label": "ESTIMATED"
+          },
+          "lvrFromHistoricalTrades": {
+            "value": "1299998506459441159441531",
+            "unit": "token1 wei (VIOR)",
+            "label": "REANCHORING"
+          },
+          "lvrFromArbitrage": {
+            "value": "9671251203194307581343",
+            "unit": "token1 wei (VIOR)",
+            "label": "REANCHORING"
+          },
+          "lvrFromStrategySteps": {
+            "value": "0",
+            "unit": "token1 wei (VIOR)",
+            "label": "REANCHORING"
+          },
+          "lvrDecompositionResidual": {
+            "value": "3",
+            "unit": "token1 wei (VIOR), integer rounding",
+            "label": "EXACT"
+          },
+          "diag_arbProfit": {
+            "value": "99118230547637555005498",
+            "unit": "token1 wei (VIOR)",
+            "label": "REANCHORING"
+          },
+          "diag_arbTradeBlocks": {
+            "value": "384",
+            "unit": "count",
+            "label": "EXACT"
+          }
+        }
+      },
+      "arbAccountingIdentity": {
+        "rule": "per token: arb delta + LP ex-fee change + LP owed-fee change + protocol fee accrued = dust, |dust| <= 9n+3 wei; valued: LP ex-fee loss = arb net profit + fees paid to LPs + fees paid to the protocol (ADR-026)",
+        "arbBlocks": "384",
+        "violations": "0",
+        "maxAbsDustWei": "2",
+        "lpExFeeLoss": "109780105825790531663302",
+        "arbNetProfit": "99118230547637554932437",
+        "arbFeesPaid": "8529500222524111836979",
+        "arbProtocolFeesPaid": "2132375055628864893623",
+        "arbGrossProfit": "109780105825790531663039",
+        "valuedResidualWei": "263",
+        "maxAbsBlockResidualWei": "2"
+      }
+    },
+    {
+      "id": "fixed-band",
+      "hook": "FixedFeeHook",
+      "strategy": "BandRebalance",
+      "labels": {
+        "counterfactual": true,
+        "orderFlowFixed": true,
+        "anchored": true,
+        "backgroundLiquidityExogenous": true,
+        "referencePriceEndogenous": true
+      },
+      "bindings": {
+        "runId": "fixed-band",
+        "hookAddress": "0x44440000000000000000000000000000000008c0",
+        "hookRuntimeCodehash": "0x2718bad2ead14e7b357ba67760db3b69f2ae88284d7dc9118d59083a2755edf6",
+        "strategyRuntimeCodehash": "0x115aa4f65206532eb8eb957232bad74d9c0ca0239fa1fabb05bc66922fa0fdf9",
+        "benchFrom": "62853800",
+        "budget0": "226016349066386941",
+        "budget1": "2422238235827572416351020",
+        "rawExportHash": "0xc306247c7085687f61df169c91df0c222770822ce310bd79fd9a781c11406bd2",
+        "swaps": "2709",
+        "arbTrades": "225",
+        "counterfactual": true,
+        "anchored": true
+      },
+      "metrics": {
+        "full": {
+          "lpFees0": {
+            "value": "150035857895835",
+            "unit": "token0 wei (WETH)",
+            "label": "EXACT"
+          },
+          "lpFees1": {
+            "value": "1345773527650010422008",
+            "unit": "token1 wei (VIOR)",
+            "label": "EXACT"
+          },
+          "lpFeesValue": {
+            "value": "2911957696650608262043",
+            "unit": "token1 wei (VIOR)",
+            "label": "REANCHORING"
+          },
+          "netLpPnl": {
+            "value": "-739981485369668806329189",
+            "unit": "token1 wei (VIOR)",
+            "label": "ESTIMATED"
+          },
+          "ilVsHodl": {
+            "value": "742410717432668693720116",
+            "unit": "token1 wei (VIOR)",
+            "label": "ESTIMATED"
+          },
+          "lvrProxy": {
+            "value": "387030544698730352735830",
+            "unit": "token1 wei (VIOR)",
+            "label": "REANCHORING"
+          },
+          "hedgedLpPnl": {
+            "value": "-384118587002079744473787",
+            "unit": "token1 wei (VIOR)",
+            "label": "REANCHORING"
+          },
+          "timeInRangeBps": {
+            "value": "10000",
+            "unit": "bps of tape blocks",
+            "label": "EXACT"
+          },
+          "missedFeesValue": {
+            "value": "0",
+            "unit": "token1 wei (VIOR)",
+            "label": "ESTIMATED"
+          },
+          "rebalances": {
+            "value": "93",
+            "unit": "count",
+            "label": "EXACT"
+          },
+          "rebalanceGas": {
+            "value": "44374393",
+            "unit": "gas (local EVM)",
+            "label": "EXACT"
+          },
+          "rebalanceCostWei": {
+            "value": "44374393000000",
+            "unit": "wei of ETH at config gasPriceWei",
+            "label": "ESTIMATED"
+          },
+          "idleShareAvgBps": {
+            "value": "8999",
+            "unit": "bps of strategy value",
+            "label": "ESTIMATED"
+          },
+          "idleEnd0": {
+            "value": "458943459869274222",
+            "unit": "token0 wei (WETH)",
+            "label": "EXACT"
+          },
+          "idleEnd1": {
+            "value": "107740173541",
+            "unit": "token1 wei (VIOR)",
+            "label": "EXACT"
+          },
+          "swapGas": {
+            "value": "103136535",
+            "unit": "gas (local EVM)",
+            "label": "EXACT"
+          },
+          "revertsPerBlock_e6": {
+            "value": "0",
+            "unit": "reverts per 1e6 tape blocks",
+            "label": "EXACT"
+          },
+          "blocks": {
+            "value": "1258",
+            "unit": "tape blocks",
+            "label": "EXACT"
+          },
+          "markout_1b": {
+            "value": "-187154089849013637461108",
+            "unit": "token1 wei (VIOR)",
+            "label": "ESTIMATED"
+          },
+          "markout_10b": {
+            "value": "-197738111545439690014486",
+            "unit": "token1 wei (VIOR)",
+            "label": "ESTIMATED"
+          },
+          "markout_60b": {
+            "value": "-221772209580890140156794",
+            "unit": "token1 wei (VIOR)",
+            "label": "ESTIMATED"
+          },
+          "lvrFromHistoricalTrades": {
+            "value": "385415526955936217691799",
+            "unit": "token1 wei (VIOR)",
+            "label": "REANCHORING"
+          },
+          "lvrFromArbitrage": {
+            "value": "1615017742793309856434",
+            "unit": "token1 wei (VIOR)",
+            "label": "REANCHORING"
+          },
+          "lvrFromStrategySteps": {
+            "value": "825187581",
+            "unit": "token1 wei (VIOR)",
+            "label": "REANCHORING"
+          },
+          "lvrDecompositionResidual": {
+            "value": "16",
+            "unit": "token1 wei (VIOR), integer rounding",
+            "label": "EXACT"
+          },
+          "diag_arbProfit": {
+            "value": "18731789540498365493070",
+            "unit": "token1 wei (VIOR)",
+            "label": "REANCHORING"
+          },
+          "diag_arbTradeBlocks": {
+            "value": "225",
+            "unit": "count",
+            "label": "EXACT"
+          }
+        }
+      },
+      "arbAccountingIdentity": {
+        "rule": "per token: arb delta + LP ex-fee change + LP owed-fee change + protocol fee accrued = dust, |dust| <= 9n+3 wei; valued: LP ex-fee loss = arb net profit + fees paid to LPs + fees paid to the protocol (ADR-026)",
+        "arbBlocks": "225",
+        "violations": "0",
+        "maxAbsDustWei": "3",
+        "lpExFeeLoss": "21469473687871058818824",
+        "arbNetProfit": "18731789540498365425302",
+        "arbFeesPaid": "2190147317899214722052",
+        "arbProtocolFeesPaid": "547536829473478671314",
+        "arbGrossProfit": "21469473687871058818668",
+        "valuedResidualWei": "156",
+        "maxAbsBlockResidualWei": "2"
+      }
+    },
+    {
+      "id": "curated-static",
+      "hook": "CuratedRangeHook",
+      "strategy": "StaticRange",
+      "labels": {
+        "counterfactual": true,
+        "orderFlowFixed": true,
+        "anchored": true,
+        "backgroundLiquidityExogenous": true,
+        "referencePriceEndogenous": true
+      },
+      "bindings": {
+        "runId": "curated-static",
+        "hookAddress": "0x44440000000000000000000000000000000008c0",
+        "hookRuntimeCodehash": "0xab0bead87e380eb02f52838fd08e48beab6eaa6f066b5dc72d6b783c1a70d057",
+        "strategyRuntimeCodehash": "0x47bdb0bff02c8d590d523fe7ad3eee93fecbfa072c2ff906cd5eccdd3d5fe27f",
+        "benchFrom": "62853800",
+        "budget0": "225981489288601309",
+        "budget1": "2422611970563170795892612",
+        "rawExportHash": "0x433738b31d90d1d509b5247edf976ffa39695bf405f1f4c179540f50aed7cd5b",
+        "swaps": "2709",
+        "arbTrades": "435",
+        "counterfactual": true,
+        "anchored": true
+      },
+      "metrics": {
+        "full": {
+          "lpFees0": {
+            "value": "125879193357743",
+            "unit": "token0 wei (WETH)",
+            "label": "EXACT"
+          },
+          "lpFees1": {
+            "value": "1026797731018891913758",
+            "unit": "token1 wei (VIOR)",
+            "label": "EXACT"
+          },
+          "lpFeesValue": {
+            "value": "2264411521614182726348",
+            "unit": "token1 wei (VIOR)",
+            "label": "REANCHORING"
+          },
+          "netLpPnl": {
+            "value": "-658535020629734126454742",
+            "unit": "token1 wei (VIOR)",
+            "label": "ESTIMATED"
+          },
+          "ilVsHodl": {
+            "value": "660470833634695676585036",
+            "unit": "token1 wei (VIOR)",
+            "label": "ESTIMATED"
+          },
+          "lvrProxy": {
+            "value": "1311686754127043284253491",
+            "unit": "token1 wei (VIOR)",
+            "label": "REANCHORING"
+          },
+          "hedgedLpPnl": {
+            "value": "-1309422342605429101527143",
+            "unit": "token1 wei (VIOR)",
+            "label": "REANCHORING"
+          },
+          "timeInRangeBps": {
+            "value": "3449",
+            "unit": "bps of tape blocks",
+            "label": "EXACT"
+          },
+          "missedFeesValue": {
+            "value": "6147370446352213995504",
+            "unit": "token1 wei (VIOR)",
+            "label": "ESTIMATED"
+          },
+          "rebalances": {
+            "value": "0",
+            "unit": "count",
+            "label": "EXACT"
+          },
+          "rebalanceGas": {
+            "value": "0",
+            "unit": "gas (local EVM)",
+            "label": "EXACT"
+          },
+          "rebalanceCostWei": {
+            "value": "0",
+            "unit": "wei of ETH at config gasPriceWei",
+            "label": "ESTIMATED"
+          },
+          "idleShareAvgBps": {
+            "value": "0",
+            "unit": "bps of strategy value",
+            "label": "ESTIMATED"
+          },
+          "idleEnd0": {
+            "value": "225981489",
+            "unit": "token0 wei (WETH)",
+            "label": "EXACT"
+          },
+          "idleEnd1": {
+            "value": "2422611970563397",
+            "unit": "token1 wei (VIOR)",
+            "label": "EXACT"
+          },
+          "swapGas": {
+            "value": "113751711",
+            "unit": "gas (local EVM)",
+            "label": "EXACT"
+          },
+          "revertsPerBlock_e6": {
+            "value": "0",
+            "unit": "reverts per 1e6 tape blocks",
+            "label": "EXACT"
+          },
+          "blocks": {
+            "value": "1258",
+            "unit": "tape blocks",
+            "label": "EXACT"
+          },
+          "markout_1b": {
+            "value": "-722739656388557493472924",
+            "unit": "token1 wei (VIOR)",
+            "label": "ESTIMATED"
+          },
+          "markout_10b": {
+            "value": "-692740500136188043707396",
+            "unit": "token1 wei (VIOR)",
+            "label": "ESTIMATED"
+          },
+          "markout_60b": {
+            "value": "-780016947047967467646403",
+            "unit": "token1 wei (VIOR)",
+            "label": "ESTIMATED"
+          },
+          "lvrFromHistoricalTrades": {
+            "value": "1301842161672315082448755",
+            "unit": "token1 wei (VIOR)",
+            "label": "REANCHORING"
+          },
+          "lvrFromArbitrage": {
+            "value": "9844592454728201804723",
+            "unit": "token1 wei (VIOR)",
+            "label": "REANCHORING"
+          },
+          "lvrFromStrategySteps": {
+            "value": "0",
+            "unit": "token1 wei (VIOR)",
+            "label": "REANCHORING"
+          },
+          "lvrDecompositionResidual": {
+            "value": "13",
+            "unit": "token1 wei (VIOR), integer rounding",
+            "label": "EXACT"
+          },
+          "diag_arbProfit": {
+            "value": "106738134094845201255115",
+            "unit": "token1 wei (VIOR)",
+            "label": "REANCHORING"
+          },
+          "diag_arbTradeBlocks": {
+            "value": "435",
+            "unit": "count",
+            "label": "EXACT"
+          }
+        }
+      },
+      "arbAccountingIdentity": {
+        "rule": "per token: arb delta + LP ex-fee change + LP owed-fee change + protocol fee accrued = dust, |dust| <= 9n+3 wei; valued: LP ex-fee loss = arb net profit + fees paid to LPs + fees paid to the protocol (ADR-026)",
+        "arbBlocks": "435",
+        "violations": "0",
+        "maxAbsDustWei": "2",
+        "lpExFeeLoss": "111751811733523384811645",
+        "arbNetProfit": "106738134094845201126964",
+        "arbFeesPaid": "2724649010784845493743",
+        "arbProtocolFeesPaid": "2289028627893338190647",
+        "arbGrossProfit": "111751811733523384811354",
+        "valuedResidualWei": "291",
+        "maxAbsBlockResidualWei": "2"
+      }
+    },
+    {
+      "id": "curated-band",
+      "hook": "CuratedRangeHook",
+      "strategy": "BandRebalance",
+      "labels": {
+        "counterfactual": true,
+        "orderFlowFixed": true,
+        "anchored": true,
+        "backgroundLiquidityExogenous": true,
+        "referencePriceEndogenous": true
+      },
+      "bindings": {
+        "runId": "curated-band",
+        "hookAddress": "0x44440000000000000000000000000000000008c0",
+        "hookRuntimeCodehash": "0xab0bead87e380eb02f52838fd08e48beab6eaa6f066b5dc72d6b783c1a70d057",
+        "strategyRuntimeCodehash": "0x115aa4f65206532eb8eb957232bad74d9c0ca0239fa1fabb05bc66922fa0fdf9",
+        "benchFrom": "62853800",
+        "budget0": "225981489288601309",
+        "budget1": "2422611970563170795892612",
+        "rawExportHash": "0xc489e18f12dbfcc29912cc2e4ea8e183e46ef4d037b40422902f7f9f07318dc2",
+        "swaps": "2709",
+        "arbTrades": "319",
+        "counterfactual": true,
+        "anchored": true
+      },
+      "metrics": {
+        "full": {
+          "lpFees0": {
+            "value": "33849547503008",
+            "unit": "token0 wei (WETH)",
+            "label": "EXACT"
+          },
+          "lpFees1": {
+            "value": "283228803552592817973",
+            "unit": "token1 wei (VIOR)",
+            "label": "EXACT"
+          },
+          "lpFeesValue": {
+            "value": "632160215395974510580",
+            "unit": "token1 wei (VIOR)",
+            "label": "REANCHORING"
+          },
+          "netLpPnl": {
+            "value": "-741935784047811371373003",
+            "unit": "token1 wei (VIOR)",
+            "label": "ESTIMATED"
+          },
+          "ilVsHodl": {
+            "value": "742463451625362424597331",
+            "unit": "token1 wei (VIOR)",
+            "label": "ESTIMATED"
+          },
+          "lvrProxy": {
+            "value": "385718943196105286527046",
+            "unit": "token1 wei (VIOR)",
+            "label": "REANCHORING"
+          },
+          "hedgedLpPnl": {
+            "value": "-385086782980709312016466",
+            "unit": "token1 wei (VIOR)",
+            "label": "REANCHORING"
+          },
+          "timeInRangeBps": {
+            "value": "10000",
+            "unit": "bps of tape blocks",
+            "label": "EXACT"
+          },
+          "missedFeesValue": {
+            "value": "0",
+            "unit": "token1 wei (VIOR)",
+            "label": "ESTIMATED"
+          },
+          "rebalances": {
+            "value": "93",
+            "unit": "count",
+            "label": "EXACT"
+          },
+          "rebalanceGas": {
+            "value": "45007085",
+            "unit": "gas (local EVM)",
+            "label": "EXACT"
+          },
+          "rebalanceCostWei": {
+            "value": "45007085000000",
+            "unit": "wei of ETH at config gasPriceWei",
+            "label": "ESTIMATED"
+          },
+          "idleShareAvgBps": {
+            "value": "9003",
+            "unit": "bps of strategy value",
+            "label": "ESTIMATED"
+          },
+          "idleEnd0": {
+            "value": "458690140078316582",
+            "unit": "token0 wei (WETH)",
+            "label": "EXACT"
+          },
+          "idleEnd1": {
+            "value": "106290957105",
+            "unit": "token1 wei (VIOR)",
+            "label": "EXACT"
+          },
+          "swapGas": {
+            "value": "112258663",
+            "unit": "gas (local EVM)",
+            "label": "EXACT"
+          },
+          "revertsPerBlock_e6": {
+            "value": "0",
+            "unit": "reverts per 1e6 tape blocks",
+            "label": "EXACT"
+          },
+          "blocks": {
+            "value": "1258",
+            "unit": "tape blocks",
+            "label": "EXACT"
+          },
+          "markout_1b": {
+            "value": "-187050189682532240806664",
+            "unit": "token1 wei (VIOR)",
+            "label": "ESTIMATED"
+          },
+          "markout_10b": {
+            "value": "-197499863894097218699523",
+            "unit": "token1 wei (VIOR)",
+            "label": "ESTIMATED"
+          },
+          "markout_60b": {
+            "value": "-221470875585499024537901",
+            "unit": "token1 wei (VIOR)",
+            "label": "ESTIMATED"
+          },
+          "lvrFromHistoricalTrades": {
+            "value": "384111075605823116119657",
+            "unit": "token1 wei (VIOR)",
+            "label": "REANCHORING"
+          },
+          "lvrFromArbitrage": {
+            "value": "1607867590281345219792",
+            "unit": "token1 wei (VIOR)",
+            "label": "REANCHORING"
+          },
+          "lvrFromStrategySteps": {
+            "value": "825187581",
+            "unit": "token1 wei (VIOR)",
+            "label": "REANCHORING"
+          },
+          "lvrDecompositionResidual": {
+            "value": "16",
+            "unit": "token1 wei (VIOR), integer rounding",
+            "label": "EXACT"
+          },
+          "diag_arbProfit": {
+            "value": "20361557061151243552634",
+            "unit": "token1 wei (VIOR)",
+            "label": "REANCHORING"
+          },
+          "diag_arbTradeBlocks": {
+            "value": "319",
+            "unit": "count",
+            "label": "EXACT"
+          }
+        }
+      },
+      "arbAccountingIdentity": {
+        "rule": "per token: arb delta + LP ex-fee change + LP owed-fee change + protocol fee accrued = dust, |dust| <= 9n+3 wei; valued: LP ex-fee loss = arb net profit + fees paid to LPs + fees paid to the protocol (ADR-026)",
+        "arbBlocks": "319",
+        "violations": "0",
+        "maxAbsDustWei": "3",
+        "lpExFeeLoss": "21620254344672704601832",
+        "arbNetProfit": "20361557061151243437491",
+        "arbFeesPaid": "631275961042944801553",
+        "arbProtocolFeesPaid": "627421322478516362569",
+        "arbGrossProfit": "21620254344672704601613",
+        "valuedResidualWei": "219",
+        "maxAbsBlockResidualWei": "2"
+      }
+    }
+  ],
+  "headlines": [
+    {
+      "candidate": "curated-static",
+      "baseline": "fixed-static",
+      "segment": "full",
+      "deltaHedgedLpPnl": {
+        "value": "-9382270714683361020775",
+        "unit": "token1 wei (VIOR)",
+        "label": "REANCHORING"
+      },
+      "decomposition": {
+        "dFees": {
+          "value": "-7365274250275543790161",
+          "unit": "token1 wei (VIOR)",
+          "label": "REANCHORING"
+        },
+        "dLvrProxy": {
+          "value": "2016996464407817230614",
+          "unit": "token1 wei (VIOR)",
+          "label": "REANCHORING"
+        },
+        "dGas": {
+          "value": "10317522",
+          "unit": "gas (local EVM, relative to baseline)",
+          "label": "EXACT"
+        },
+        "dRebalanceCost": {
+          "value": "0",
+          "unit": "gas (local EVM)",
+          "label": "EXACT"
+        },
+        "dRevertRate": {
+          "value": "0",
+          "unit": "reverts per 1e6 tape blocks",
+          "label": "EXACT"
+        }
+      }
+    },
+    {
+      "candidate": "curated-band",
+      "baseline": "fixed-band",
+      "segment": "full",
+      "deltaHedgedLpPnl": {
+        "value": "-968195978629567542679",
+        "unit": "token1 wei (VIOR)",
+        "label": "REANCHORING"
+      },
+      "decomposition": {
+        "dFees": {
+          "value": "-2279797481254633751463",
+          "unit": "token1 wei (VIOR)",
+          "label": "REANCHORING"
+        },
+        "dLvrProxy": {
+          "value": "-1311601502625066208784",
+          "unit": "token1 wei (VIOR)",
+          "label": "REANCHORING"
+        },
+        "dGas": {
+          "value": "9122128",
+          "unit": "gas (local EVM, relative to baseline)",
+          "label": "EXACT"
+        },
+        "dRebalanceCost": {
+          "value": "632692",
+          "unit": "gas (local EVM)",
+          "label": "EXACT"
+        },
+        "dRevertRate": {
+          "value": "0",
+          "unit": "reverts per 1e6 tape blocks",
+          "label": "EXACT"
+        }
+      }
+    }
+  ]
+}
