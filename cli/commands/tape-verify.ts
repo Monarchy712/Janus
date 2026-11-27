@@ -67,6 +67,8 @@ export async function verifyTape(dir: string, rpc?: Rpc): Promise<VerifyResult> 
   void canonicalLine;
 
   if (rpc) {
+    const chainId = await rpc.chainId();
+    if (String(chainId) !== String(meta.chainId)) errors.push(`RPC chainId ${chainId} != tape chainId ${meta.chainId}`);
     const blocks = [...new Set(ok.map((e) => e.bn))];
     const headers = await fetchHeaders(rpc, blocks);
     for (const e of ok) {

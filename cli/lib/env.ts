@@ -33,7 +33,7 @@ export function redact(text: string): string {
 
 export class UsageError extends Error {}
 
-/** RPC_UNICHAIN from the environment. Registered as a secret; never print it. */
+/** An RPC URL from the environment (RPC_UNICHAIN, RPC_BASE — ADR-024). Registered as a secret; never print it. */
 export function rpcUrlFromEnv(name = "RPC_UNICHAIN"): string {
   const v = process.env[name];
   if (!v) throw new UsageError(`${name} is not set (put it in .env; see .env.example)`);

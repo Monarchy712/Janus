@@ -1,5 +1,6 @@
 import { decodeFunctionResult, encodeFunctionData } from "viem";
 import { ADDRESSES, DYNAMIC_FEE_FLAG, ERC20_META_ABI, MAX_LP_FEE, STATE_VIEW_ABI, TOPIC } from "../lib/abi.js";
+import { CHAINS, finalityFallbackDepth, maxHistorySpan, type ChainCfg } from "../lib/chains.js";
 import { errorMessage, log } from "../lib/log.js";
 import { finalizedBlock } from "../lib/finality.js";
 import { findInitializeBlock } from "../lib/initsearch.js";
@@ -12,8 +13,9 @@ import type { Hex, RawLog, Rpc } from "../lib/rpc.js";
 export const SWAP_MIN = 2_000;
 export const SWAP_MAX = 30_000;
 export const SWAP_CAP = SWAP_MAX + 1; // ADR-004 #5
-/** ADR-008: Initialize must be within this many blocks of the finalized block (~60 days of 1-second blocks). */
-export const MAX_HISTORY_SPAN = 5_200_000n;
+/** ADR-008: Initialize must be within this many blocks of the finalized block (~60 days of 1-second blocks).
+ *  ADR-024: per chain via `maxHistorySpan(chain)` (Base: 60 days of 2-second blocks = 2,592,000). */
+export const MAX_HISTORY_SPAN = maxHistorySpan(CHAINS.unichain);
 
 export interface Check {
   name: string;
@@ -32,6 +34,8 @@ export interface TokenInfo {
 export interface ValidationResult {
   schema: "janus.validation/0.1";
   chainId: number;
+  /** ADR-024 chain name; absent in files written before ADR-024 (Unichain) */
+  chain?: string;
   poolManager: Hex;
   stateView: Hex;
   poolId: Hex;
@@ -106,23 +110,26 @@ export async function probeArchive(rpc: Rpc, chainId: number, poolId: Hex, block
   }
 }
 
-export async function validatePool(rpc: Rpc, poolId: Hex, state: FetcherState, opts: { cacheDir?: string } = {}): Promise<ValidationResult> {
+export async function validatePool(rpc: Rpc, poolId: Hex, state: FetcherState, opts: { cacheDir?: string; chain?: ChainCfg } = {}): Promise<ValidationResult> {
   poolId = lower(poolId);
+  const chain = opts.chain ?? CHAINS.unichain;
   const checks: Check[] = [];
   const add = (name: string, pass: boolean, detail: string) => {
     checks.push({ name, pass, detail });
     log("validate.check", { poolId, name, pass, detail });
   };
   const chainId = await rpc.chainId();
-  const addr = ADDRESSES[chainId];
-  add("chainId == 130", chainId === 130, `chainId=${chainId}`);
-  if (!addr) throw new Error(`unsupported chain ${chainId}`);
-  const fin = await finalizedBlock(rpc);
+  add(`chainId == ${chain.chainId}`, chainId === chain.chainId, `chainId=${chainId}`);
+  if (chainId !== chain.chainId) throw new Error(`RPC chainId ${chainId} != --chain ${chain.name} (${chain.chainId})`);
+  const addr = { poolManager: chain.poolManager, stateView: chain.stateView };
+  const fin = await finalizedBlock(rpc, finalityFallbackDepth(chain));
   const finalized = fin.block;
+  const maxSpan = maxHistorySpan(chain);
 
   const res: ValidationResult = {
     schema: "janus.validation/0.1",
     chainId,
+    ...(chain.name === "unichain" ? {} : { chain: chain.name }),
     poolManager: addr.poolManager,
     stateView: addr.stateView,
     poolId,
@@ -211,8 +218,8 @@ export async function validatePool(rpc: Rpc, poolId: Hex, state: FetcherState, o
   // 4. ADR-008 history span — checked before any swap counting
   const span = finalized - initBlock;
   res.historySpanBlocks = str(span);
-  const spanOk = span <= MAX_HISTORY_SPAN;
-  add(`history span <= ${MAX_HISTORY_SPAN} blocks (ADR-008)`, spanOk, `finalized ${finalized} - Initialize ${initBlock} = ${span} blocks (~${(Number(span) / 86_400).toFixed(1)} days)`);
+  const spanOk = span <= maxSpan;
+  add(`history span <= ${maxSpan} blocks (ADR-008)`, spanOk, `finalized ${finalized} - Initialize ${initBlock} = ${span} blocks (~${((Number(span) * chain.blockTimeSec) / 86_400).toFixed(1)} days)`);
   if (!spanOk) {
     log("validate.skipCount", { poolId, reason: "ADR-008 history span", span });
     finish();
@@ -250,21 +257,62 @@ export async function validatePool(rpc: Rpc, poolId: Hex, state: FetcherState, o
   return res;
 }
 
-/** RPC probe: chain, heads, largest pool-filtered eth_getLogs range (P1-T1). */
-export async function probeRpc(rpc: Rpc, poolId: Hex) {
+/** Most active PoolId (most Swap logs) in the last `window` finalized blocks — a realistic filter for the range probe. */
+export async function busiestPool(rpc: Rpc, pm: Hex, finalized: bigint, window = 200n): Promise<Hex | null> {
+  const logs = await rpc.getLogs({ address: pm, topics: [TOPIC.SWAP] }, finalized - window + 1n, finalized);
+  const n = new Map<string, number>();
+  for (const l of logs) n.set(lower(l.topics[1] as Hex), (n.get(lower(l.topics[1] as Hex)) ?? 0) + 1);
+  let best: Hex | null = null;
+  for (const [id, c] of n) if (best === null || c > (n.get(best) ?? 0)) best = id as Hex;
+  return best;
+}
+
+/** RPC probe: chain, heads, contract code, archive eth_call, largest pool-filtered eth_getLogs range (P1-T1, ADR-024). */
+export async function probeRpc(rpc: Rpc, poolId: Hex | null, chain: ChainCfg = CHAINS.unichain) {
   const chainId = await rpc.chainId();
   const latest = await rpc.blockNumber("latest");
-  const fin = await finalizedBlock(rpc);
+  const fin = await finalizedBlock(rpc, finalityFallbackDepth(chain));
   const finalized = fin.block;
-  const addr = ADDRESSES[chainId];
+  const chainIdOk = chainId === chain.chainId;
+  const addr = chainIdOk ? { poolManager: chain.poolManager, stateView: chain.stateView } : undefined;
+
+  // ADR-024: code at PoolManager and StateView, and StateView.poolManager() == PoolManager
+  const contracts: Record<string, string | boolean> = {};
+  let archive: { block: string; ok: boolean; detail: string } | null = null;
+  if (addr) {
+    const hasCode = async (a: Hex) => {
+      const c = await rpc.getCode(a, "latest");
+      return c !== "0x" && c.length > 2;
+    };
+    contracts.poolManagerHasCode = await hasCode(addr.poolManager);
+    contracts.stateViewHasCode = await hasCode(addr.stateView);
+    try {
+      const raw = await rpc.call(addr.stateView, encodeFunctionData({ abi: STATE_VIEW_ABI, functionName: "poolManager" }), "latest");
+      const pm = lower(decodeFunctionResult({ abi: STATE_VIEW_ABI, functionName: "poolManager", data: raw }) as Hex);
+      contracts.stateViewPoolManager = pm;
+      contracts.stateViewConfirmed = pm === lower(addr.poolManager);
+    } catch (e) {
+      contracts.stateViewConfirmed = false;
+      contracts.stateViewPoolManager = `call failed: ${errorMessage(e).slice(0, 120)}`;
+    }
+    // archive: PoolManager.extsload(0) (owner slot) at the ADR-008 span limit below finalized
+    const old = finalized > maxHistorySpan(chain) ? finalized - maxHistorySpan(chain) : 1n;
+    try {
+      const raw = await rpc.call(addr.poolManager, ("0x1e2eaeaf" + "0".repeat(64)) as Hex, old);
+      archive = { block: str(old), ok: true, detail: `PoolManager.extsload(0) at ${old}: ${raw.length} hex chars` };
+    } catch (e) {
+      archive = { block: str(old), ok: false, detail: errorMessage(e).slice(0, 200) };
+    }
+  }
+  const probePool = poolId ?? (addr ? await busiestPool(rpc, addr.poolManager, finalized) : null);
   const sizes = [finalized + 1n, 10_000_000n, 1_000_000n, 100_000n, 10_000n, 5_000n, 2_000n, 1_000n, 500n, 100n, 10n, 1n];
   const attempts: { size: string; ok: boolean; logs?: number; reason?: string }[] = [];
   let largest: bigint | null = null;
-  if (addr) {
+  if (addr && probePool) {
     for (const size of sizes) {
       const from = finalized + 1n - size < 0n ? 0n : finalized + 1n - size;
       try {
-        const logs = await rpc.getLogs({ address: addr.poolManager, topics: [TOPIC.SWAP, lower(poolId)] }, from, finalized);
+        const logs = await rpc.getLogs({ address: addr.poolManager, topics: [TOPIC.SWAP, lower(probePool)] }, from, finalized);
         attempts.push({ size: str(size), ok: true, logs: logs.length });
         largest = size;
         break;
@@ -274,11 +322,16 @@ export async function probeRpc(rpc: Rpc, poolId: Hex) {
     }
   }
   return {
+    chain: chain.name,
     chainId,
-    chainIdOk: chainId === 130,
+    chainIdOk,
     latestBlock: str(latest),
     finalizedBlock: str(finalized),
     finalizedSource: fin.source,
+    contracts,
+    archive,
+    probePool,
+    probePoolSource: poolId ? "--pool" : "most Swap logs in the last 200 finalized blocks",
     largestPoolFilteredGetLogsRange: largest === null ? null : str(largest),
     attempts,
   };

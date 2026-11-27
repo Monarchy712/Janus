@@ -1,4 +1,5 @@
 import { parseAbi, parseAbiItem, toEventSelector } from "viem";
+import { CHAINS } from "./chains.js";
 
 // Event declarations as in lib/v4-core (tag v4.0.0). Types are the ABI types of the
 // user-defined value types (PoolId = bytes32, Currency = address, IHooks = address).
@@ -36,6 +37,8 @@ export const STATE_VIEW_ABI = parseAbi([
   "function getLiquidity(bytes32 poolId) view returns (uint128 liquidity)",
   "function getTickBitmap(bytes32 poolId, int16 tick) view returns (uint256 tickBitmap)",
   "function getPositionInfo(bytes32 poolId, address owner, int24 tickLower, int24 tickUpper, bytes32 salt) view returns (uint128 liquidity, uint256 feeGrowthInside0LastX128, uint256 feeGrowthInside1LastX128)",
+  // ImmutableState (v4-periphery src/base/ImmutableState.sol): `IPoolManager public immutable poolManager`
+  "function poolManager() view returns (address)",
 ]);
 
 export const ERC20_META_ABI = parseAbi([
@@ -44,13 +47,10 @@ export const ERC20_META_ABI = parseAbi([
   "function name() view returns (string)",
 ]);
 
-// Finding 18 (Uniswap/Unichain docs).
-export const ADDRESSES: Record<number, { poolManager: `0x${string}`; stateView: `0x${string}` }> = {
-  130: {
-    poolManager: "0x1f98400000000000000000000000000000000004",
-    stateView: "0x86e8631a016f9068c3f085faf484ee3f5fdee8f2",
-  },
-};
+// Finding 18 (Uniswap/Unichain docs); ADR-024: derived from the per-chain config.
+export const ADDRESSES: Record<number, { poolManager: `0x${string}`; stateView: `0x${string}` }> = Object.fromEntries(
+  Object.values(CHAINS).map((c) => [c.chainId, { poolManager: c.poolManager, stateView: c.stateView }]),
+);
 
 // LPFeeLibrary (lib/v4-core/src/libraries/LPFeeLibrary.sol)
 export const DYNAMIC_FEE_FLAG = 0x800000;

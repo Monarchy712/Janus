@@ -66,5 +66,16 @@ Schedule and cuts per ADR-002; see docs/DECISIONS.md.
 
 - [x] ADR-022 code-content binding + ADR-023 clone-independent build + fast clone — owner: Claude — done: 2026-11-28 — evidence: docs-only commit keeps the hash, code change changes it; full clone and minimal-submodule clone → same canonical hash 0xc7706c0c…94c8; R-01 byte-identical; option (b) clone ≈61 s vs 980 s for (a)
 
+## Second pool (Base, protocol fees) — branch feature/second-pool
+- [x] ADR-024 Multi-chain support — owner: Claude — done: 2026-11-28 — evidence: `npm test` → 72 passed (cli/test/chains.test.ts 6 new); pool 1: calibrate FAIL 0 / raw hash 0x2191f069…a311, TwinTest 7,478 identical, AnchoredTest 0 arb trades, identity 0 violations ×5, R-01 byte-identical; canonical hash 0x2418cb57…7123 (cli code changed, ADR-022)
+- [ ] Base RPC probe — blocked: RPC_BASE not set in .env
+- [ ] Protocol-fee mechanics at the pin (file:line)
+- [ ] Discovery on Base (reports/discovery-base.json)
+- [ ] Pool 2 validate / ADR-025 / tape / checkpoints
+- [ ] Pool 2 calibration
+- [ ] Pool 2 FixedFeeHook twin
+- [ ] Pool 2 benchmark (derived parameters)
+- [ ] Docs, fast clone check, merge, v0.2.0-uhi11
+
 ## P8 Final validation and submission — Dec 2 (Dec 3 buffer + submission only)
 - [ ] P8 Final validation (incl. README) — owner: — started: — done: — evidence:

@@ -14,20 +14,26 @@ npm ci                                       # Node >= 22.12
 cp .env.example .env                         # only for commands marked RPC; never commit .env
 ```
 
-`.env` holds `RPC_UNICHAIN=<archive RPC URL>` (Unichain mainnet, chain 130). It needs archive `eth_call` and
-pool-filtered `eth_getLogs`; the CLI adapts to the provider's block-range limit (ADR-004, ADR-007). The URL is never
-printed, written to a file or passed to forge.
+`.env` holds `RPC_UNICHAIN=<archive RPC URL>` (Unichain mainnet, chain 130) and, for `--chain base`,
+`RPC_BASE=<archive RPC URL>` (Base mainnet, chain 8453). Each needs archive `eth_call` and pool-filtered
+`eth_getLogs`; the CLI adapts to the provider's block-range limit (ADR-004, ADR-007). The URLs are never printed,
+written to a file or passed to forge.
+
+Every RPC command takes `--chain unichain|base` (default `unichain`, ADR-024). The chain map in `cli/lib/chains.ts`
+holds chainId, PoolManager, StateView, Multicall3, block time, the RPC env var and the timestamp cross-check
+(Unichain: `ts = bn + 1730748359`; Base: none known, so the cross-check is skipped and `meta.json` says so). Block
+counts derived from days (discovery window, ADR-008 span, finality fallback) use the chain's block time.
 
 ## Commands
 
 | Command | Network | What it does |
 |---|---|---|
-| `rpc probe --pool <poolId> [--out reports/rpc-probe.json]` | RPC | chainId, latest/finalized block, largest pool-filtered `eth_getLogs` range |
-| `pool validate --pool <poolId> [--chain unichain] [--out reports/validation/<poolId>.json]` | RPC | finds Initialize by archive binary search, recomputes the PoolId, checks hooks = 0, ERC20/ERC20, static fee, history span ≤ 5,200,000 blocks, then counts swaps (capped at 30,001) and ProtocolFeeUpdated events |
-| `pool discover [--days 30] [--exclude <ids>] [--out reports/discovery.json]` | RPC | scans recent Initialize events and ranks hookless static-fee pools with 2,000–30,000 swaps |
+| `rpc probe [--chain unichain] [--pool <poolId>] [--out reports/rpc-probe[-<chain>].json]` | RPC | chainId, latest/finalized block, code at PoolManager and StateView, `StateView.poolManager()`, archive `eth_call` at the ADR-008 span limit, largest pool-filtered `eth_getLogs` range (default pool: the most active in the last 200 blocks) |
+| `pool validate --pool <poolId> [--chain unichain] [--out reports/validation/<poolId>.json]` | RPC | finds Initialize by archive binary search, recomputes the PoolId, checks hooks = 0, ERC20/ERC20, static fee, history span ≤ 5,200,000 blocks (Base: 2,592,000), then counts swaps (capped at 30,001) and ProtocolFeeUpdated events |
+| `pool discover [--chain unichain] [--days 30] [--exclude <ids>] [--require-protocol-fee] [--out reports/discovery[-<chain>].json]` | RPC | scans recent Initialize events and ranks hookless static-fee pools with 2,000–30,000 swaps; `--require-protocol-fee` keeps pools whose swaps ran under a non-zero ProtocolFeeUpdated (direction-aware) and ranks by that count |
 | `tape build --pool <poolId> [--chain unichain] [--to <block>] [--out tapes/<poolId>] [--validation <path>] [--concurrency 4]` | RPC | downloads all five event types from Initialize to `--to` (default: finalized), checks every block hash, writes `tape.jsonl`, `tape.bin.NNN`, `meta.json`, `ledger.json`; resumable via `.cache/` |
-| `tape verify --tape <dir> [--rpc]` | offline (RPC with `--rpc`) | recomputes the tape hash, ordering, counts and chunk bytes; `--rpc` also re-checks block hashes |
-| `checkpoints build --tape <dir> [--every 500]` | RPC | StateView snapshots every N events plus the last block → `checkpoints.json`, `checkpoints/NNN.bin` |
+| `tape verify --tape <dir> [--rpc] [--chain unichain]` | offline (RPC with `--rpc`) | recomputes the tape hash, ordering, counts and chunk bytes; `--rpc` also re-checks block hashes |
+| `checkpoints build --tape <dir> [--chain unichain] [--every 500]` | RPC | StateView snapshots every N events plus the last block → `checkpoints.json`, `checkpoints/NNN.bin` |
 | `calibrate --tape <dir>` | offline | runs `forge test --match-contract CalibrateTest` on the tape (hookless, swap classifier, two runs) → `reports/calibration/<tape>/{calibration.json, swaps.jsonl, checkpoints.jsonl, fails.jsonl}` |
 | `benchmark [--config janus.config.json] [--skip-forge]` | offline | one forge process per configured run (`BenchmarkTest`), then metrics, headline and tearsheet → `reports/results.json`, `reports/tearsheet.json`; prints the canonical tearsheet hash. `--skip-forge` reuses existing raw exports |
 | `report [--input reports/results.json] [--output reports/index.html]` | offline | static HTML report with inline SVG |

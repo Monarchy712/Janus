@@ -4,6 +4,7 @@ import { basename, join } from "node:path";
 import Ajv2020Module from "ajv/dist/2020.js";
 import { encodeAbiParameters, getAddress, keccak256, slice, stringToBytes, type Hex } from "viem";
 import { canonicalHash } from "../lib/canonical.js";
+import { RPC_ENV_VARS } from "../lib/chains.js";
 import { codeBinding } from "../lib/codebinding.js";
 import { log } from "../lib/log.js";
 import { arbIdentity, computeSegment, headline, type Headline, type IdentityReport, type Metrics } from "../metrics/compute.js";
@@ -97,10 +98,10 @@ function sh(cmd: string, args: string[]): string {
   return r.stdout.trim();
 }
 
-/** Env for forge: the parent env minus secrets (the RPC URL is never needed or passed). */
+/** Env for forge: the parent env minus secrets (no RPC URL of any chain is needed or passed). */
 function childEnv(extra: Record<string, string>): NodeJS.ProcessEnv {
   const env: NodeJS.ProcessEnv = { ...process.env, ...extra };
-  delete env["RPC_UNICHAIN"];
+  for (const k of RPC_ENV_VARS) delete env[k];
   return env;
 }
 

@@ -13,7 +13,8 @@ import { loadDotEnv, rpcUrlFromEnv, UsageError } from "./lib/env.js";
 import { writeJson } from "./lib/files.js";
 import { errorMessage, log } from "./lib/log.js";
 import { newFetcherState } from "./lib/logs.js";
-import { makeRpc, type Hex } from "./lib/rpc.js";
+import { makeRpc, type Hex, type Rpc } from "./lib/rpc.js";
+import { chainByName, CHAIN_NAMES, type ChainCfg } from "./lib/chains.js";
 
 import { VERSION } from "./version.js";
 export { VERSION };
@@ -34,9 +35,17 @@ function poolArg(v: string): Hex {
   return v.toLowerCase() as Hex;
 }
 
-function chainArg(v: string): void {
-  if (v !== "unichain") throw new UsageError(`only --chain unichain is supported, got ${v}`);
+/** ADR-024: --chain <name> → chain config (unichain, base). */
+function chainArg(v: string): ChainCfg {
+  if (!(CHAIN_NAMES as string[]).includes(v)) throw new UsageError(`--chain must be one of ${CHAIN_NAMES.join(", ")}, got ${v}`);
+  return chainByName(v);
 }
+
+/** Read-only RPC for a chain; the URL comes from the chain's env var and is registered as a secret. */
+function rpcFor(c: ChainCfg): Rpc {
+  return makeRpc(rpcUrlFromEnv(c.rpcEnv), c.viemChain);
+}
+const CHAIN_OPT = ["--chain <name>", `chain (${CHAIN_NAMES.join(", ")})`, "unichain"] as const;
 
 async function run(fn: () => Promise<number>): Promise<void> {
   try {
@@ -57,16 +66,19 @@ export function buildProgram(): Command {
   const rpc = program.command("rpc").description("RPC utilities");
   rpc
     .command("probe")
-    .description("Probe RPC_UNICHAIN: chainId, heads, largest pool-filtered eth_getLogs range")
-    .requiredOption("--pool <poolId>", "PoolId used for the filtered getLogs probe")
-    .option("--out <path>", "write the probe result here", "reports/rpc-probe.json")
-    .action((o: { pool: string; out: string }) =>
+    .description("Probe the chain's RPC: chainId, heads, contract code, archive eth_call, largest pool-filtered eth_getLogs range")
+    .option(...CHAIN_OPT)
+    .option("--pool <poolId>", "PoolId for the filtered getLogs probe (default: the most active pool in the last 200 blocks)")
+    .option("--out <path>", "write the probe result here (default reports/rpc-probe.json; other chains reports/rpc-probe-<chain>.json)")
+    .action((o: { chain: string; pool?: string; out?: string }) =>
       run(async () => {
-        const r = await probeRpc(makeRpc(rpcUrlFromEnv()), poolArg(o.pool));
+        const c = chainArg(o.chain);
+        const r = await probeRpc(rpcFor(c), o.pool ? poolArg(o.pool) : null, c);
+        o.out ??= c.name === "unichain" ? "reports/rpc-probe.json" : `reports/rpc-probe-${c.name}.json`;
         writeJson(o.out, r);
         process.stdout.write(JSON.stringify(r, null, 2) + "\n");
         if (!r.chainIdOk) return ExitCode.VALIDATION_FAILED;
-        if (r.largestPoolFilteredGetLogsRange === null) return ExitCode.RPC_CAPABILITY;
+        if (r.largestPoolFilteredGetLogsRange === null || (r.archive && !r.archive.ok)) return ExitCode.RPC_CAPABILITY;
         return ExitCode.OK;
       }),
     );
@@ -80,9 +92,9 @@ export function buildProgram(): Command {
     .option("--out <path>", "output file (default reports/validation/<poolId>.json)")
     .action((o: { chain: string; pool: string; out?: string }) =>
       run(async () => {
-        chainArg(o.chain);
+        const c = chainArg(o.chain);
         const id = poolArg(o.pool);
-        const r = await validatePool(makeRpc(rpcUrlFromEnv()), id, newFetcherState(), { cacheDir: ".cache" });
+        const r = await validatePool(rpcFor(c), id, newFetcherState(), { cacheDir: ".cache", chain: c });
         writeJson(o.out ?? `reports/validation/${id}.json`, r);
         process.stdout.write(JSON.stringify(r, null, 2) + "\n");
         if (r.archive && !r.archive.ok) return ExitCode.RPC_CAPABILITY;
@@ -93,17 +105,21 @@ export function buildProgram(): Command {
   pool
     .command("discover")
     .description("Find hookless static-fee ERC20/ERC20 pools initialized recently with 2,000-30,000 swaps")
+    .option(...CHAIN_OPT)
     .option("--days <n>", "how many days back to scan Initialize events", "30")
     .option("--exclude <ids>", "comma-separated PoolIds to skip", "")
-    .option("--out <path>", "output file", "reports/discovery.json")
-    .action((o: { days: string; exclude: string; out: string }) =>
+    .option("--require-protocol-fee", "keep pools with a non-zero ProtocolFeeUpdated followed by swaps; rank by swaps under it", false)
+    .option("--out <path>", "output file (default reports/discovery.json; other chains reports/discovery-<chain>.json)")
+    .action((o: { chain: string; days: string; exclude: string; requireProtocolFee: boolean; out?: string }) =>
       run(async () => {
+        const c = chainArg(o.chain);
+        o.out ??= c.name === "unichain" ? "reports/discovery.json" : `reports/discovery-${c.name}.json`;
         const days = Number(o.days);
         if (!Number.isInteger(days) || days <= 0) throw new UsageError("--days must be a positive integer");
         const exclude = new Set(o.exclude.split(",").filter(Boolean).map((x) => poolArg(x)));
-        const r = await discoverPools(makeRpc(rpcUrlFromEnv()), days, newFetcherState(), exclude, ".cache");
+        const r = await discoverPools(rpcFor(c), days, newFetcherState(), exclude, ".cache", { chain: c, requireProtocolFee: o.requireProtocolFee });
         writeJson(o.out, r);
-        process.stdout.write(JSON.stringify({ ...r, all: `${r.all.length} pools (see ${o.out})` }, null, 2) + "\n");
+        process.stdout.write(JSON.stringify({ ...r, all: `${r.all.length} pools (see ${o.out})`, ...("closest" in r ? { closest: `${r.closest?.length} pools (see ${o.out})` } : {}) }, null, 2) + "\n");
         return r.ranked.length ? ExitCode.OK : ExitCode.VALIDATION_FAILED;
       }),
     );
@@ -120,9 +136,10 @@ export function buildProgram(): Command {
     .option("--concurrency <n>", "initial parallel eth_getLogs requests", "4")
     .action((o: { chain: string; pool: string; to?: string; out?: string; validation?: string; concurrency: string }) =>
       run(async () => {
-        chainArg(o.chain);
+        const c = chainArg(o.chain);
         const id = poolArg(o.pool);
-        const meta = await buildTape(makeRpc(rpcUrlFromEnv()), id, newFetcherState(), {
+        const meta = await buildTape(rpcFor(c), id, newFetcherState(), {
+          chain: c,
           validationPath: o.validation ?? `reports/validation/${id}.json`,
           outDir: o.out ?? `tapes/${id}`,
           cacheDir: ".cache",
@@ -137,10 +154,12 @@ export function buildProgram(): Command {
     .command("verify")
     .description("Verify a tape offline (hash, ordering, counts, chunks); --rpc also re-checks block hashes")
     .requiredOption("--tape <dir>", "tape directory")
-    .option("--rpc", "re-check every block hash against RPC_UNICHAIN", false)
-    .action((o: { tape: string; rpc: boolean }) =>
+    .option("--rpc", "re-check every block hash against the chain's RPC (RPC_UNICHAIN, RPC_BASE)", false)
+    .option(...CHAIN_OPT)
+    .action((o: { tape: string; rpc: boolean; chain: string }) =>
       run(async () => {
-        const r = await verifyTape(o.tape, o.rpc ? makeRpc(rpcUrlFromEnv()) : undefined);
+        const c = chainArg(o.chain);
+        const r = await verifyTape(o.tape, o.rpc ? rpcFor(c) : undefined);
         process.stdout.write(JSON.stringify(r, null, 2) + "\n");
         return r.ok ? ExitCode.OK : ExitCode.VALIDATION_FAILED;
       }),
@@ -152,11 +171,12 @@ export function buildProgram(): Command {
     .command("build")
     .description("Read StateView at every N tape events plus the last block (archive eth_call via Multicall3)")
     .requiredOption("--tape <dir>", "tape directory")
+    .option(...CHAIN_OPT)
     .option("--every <n>", "events between checkpoints", "500")
-    .action((o: { tape: string; every: string }) =>
+    .action((o: { tape: string; every: string; chain: string }) =>
       run(async () => {
         try {
-          const r = await buildCheckpoints(makeRpc(rpcUrlFromEnv()), o.tape, Number(o.every));
+          const r = await buildCheckpoints(rpcFor(chainArg(o.chain)), o.tape, Number(o.every));
           process.stdout.write(JSON.stringify(r, null, 2) + "\n");
           return ExitCode.OK;
         } catch (e) {

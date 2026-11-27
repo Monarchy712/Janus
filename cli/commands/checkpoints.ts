@@ -2,11 +2,13 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { decodeFunctionResult, encodeAbiParameters, encodeFunctionData, keccak256, multicall3Abi, type AbiParameter, type Hex } from "viem";
 import { STATE_VIEW_ABI } from "../lib/abi.js";
+import { chainById, CHAINS } from "../lib/chains.js";
 import { errorMessage, log } from "../lib/log.js";
 import type { Rpc } from "../lib/rpc.js";
 import { Kind, parseLine, type TapeLine } from "../lib/tape.js";
 
-export const MULTICALL3: Hex = "0xca11bde05977b3631167028862be2a173976ca11"; // viem chains/unichain: blockCreated 0
+/** Multicall3 (ADR-024: per chain in cli/lib/chains.ts; the same address on Unichain and Base). */
+export const MULTICALL3: Hex = CHAINS.unichain.multicall3;
 const BATCH = 250;
 
 // src/types/Checkpoint.sol — ABI layout of checkpoints/NNN.bin
@@ -77,7 +79,7 @@ export const wordOf = (tick: number, spacing: number) => floorDiv(floorDiv(tick,
 
 export class ArchiveError extends Error {}
 
-async function multiRead(rpc: Rpc, stateView: Hex, calls: SvCall[], block: bigint): Promise<unknown[]> {
+async function multiRead(rpc: Rpc, stateView: Hex, calls: SvCall[], block: bigint, multicall3: Hex = MULTICALL3): Promise<unknown[]> {
   const out: unknown[] = [];
   for (let i = 0; i < calls.length; i += BATCH) {
     const part = calls.slice(i, i + BATCH);
@@ -89,7 +91,7 @@ async function multiRead(rpc: Rpc, stateView: Hex, calls: SvCall[], block: bigin
     let raw: Hex | undefined;
     for (let attempt = 0; raw === undefined; attempt++) {
       try {
-        raw = await rpc.call(MULTICALL3, data, block);
+        raw = await rpc.call(multicall3, data, block);
       } catch (e) {
         const msg = errorMessage(e);
         if (/missing trie node|header not found|state.*not available|historical state/i.test(msg)) throw new ArchiveError(`RPC lacks archive state at ${block}: ${msg}`);
@@ -167,13 +169,17 @@ export async function buildCheckpoints(rpc: Rpc, tapeDir: string, every = 500) {
   const spacing = Number(meta.poolKey.tickSpacing);
   const poolId = meta.poolId as Hex;
   const sv = meta.stateView as Hex;
+  const chain = chainById(Number(meta.chainId));
+  const chainId = await rpc.chainId();
+  if (chainId !== chain.chainId) throw new Error(`RPC chainId ${chainId} != tape chainId ${chain.chainId}`);
+  const mc = chain.multicall3;
   const plans = planCheckpoints(events, every, BigInt(meta.toBlock), spacing, meta.tapeHash as Hex);
   log("checkpoints.plan", { checkpoints: plans.length, every });
 
   // archive probe at the Initialize block (blueprint: exit 3 if archive state is missing)
   const svCode = await rpc.getCode(sv, BigInt(meta.fromBlock));
   if (svCode === "0x") throw new Error(`StateView has no code at ${meta.fromBlock}; the extsload fallback is not implemented (blueprint: unproven)`);
-  await multiRead(rpc, sv, [{ fn: "getSlot0", args: [poolId] }], BigInt(meta.fromBlock));
+  await multiRead(rpc, sv, [{ fn: "getSlot0", args: [poolId] }], BigInt(meta.fromBlock), mc);
 
   const out = [];
   for (const p of plans) {
@@ -185,7 +191,7 @@ export async function buildCheckpoints(rpc: Rpc, tapeDir: string, every = 500) {
       ...p.words.map((w) => ({ fn: "getTickBitmap" as const, args: [poolId, w] })),
       ...p.positions.map((q) => ({ fn: "getPositionInfo" as const, args: [poolId, q.owner, q.tl, q.tu, q.salt] })),
     ];
-    const r = await multiRead(rpc, sv, calls, p.block);
+    const r = await multiRead(rpc, sv, calls, p.block, mc);
     const [s0, liq, fg] = r as [[bigint, number, number, number], bigint, [bigint, bigint]];
     let k = 3;
     const ticks = p.ticks.map((t) => {

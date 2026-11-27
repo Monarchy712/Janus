@@ -1,5 +1,5 @@
 import { createPublicClient, http } from "viem";
-import { unichain } from "viem/chains";
+import { unichain, type Chain } from "viem/chains";
 
 export type Hex = `0x${string}`;
 
@@ -43,9 +43,9 @@ const toQ = (n: bigint) => `0x${n.toString(16)}` as Hex;
 const blk = (b: bigint | "latest") => (b === "latest" ? "latest" : toQ(b));
 
 /** Read-only JSON-RPC client over viem's HTTP transport. Never logs the URL. */
-export function makeRpc(url: string): Rpc {
+export function makeRpc(url: string, chain: Chain = unichain): Rpc {
   const client = createPublicClient({
-    chain: unichain,
+    chain,
     transport: http(url, { retryCount: 4, retryDelay: 400, timeout: 60_000, batch: { batchSize: 50 } }),
   });
   const req = <T>(method: string, params: unknown[]): Promise<T> =>

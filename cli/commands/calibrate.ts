@@ -1,6 +1,7 @@
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { basename, join } from "node:path";
+import { RPC_ENV_VARS } from "../lib/chains.js";
 import { log } from "../lib/log.js";
 
 /**
@@ -10,7 +11,7 @@ import { log } from "../lib/log.js";
 export function runCalibrate(tapeDir: string) {
   if (!existsSync(join(tapeDir, "meta.json"))) throw new Error(`${tapeDir} is not a tape directory (no meta.json)`);
   const env: NodeJS.ProcessEnv = { ...process.env, JANUS_TAPE_DIR: tapeDir };
-  delete env["RPC_UNICHAIN"];
+  for (const k of RPC_ENV_VARS) delete env[k];
   const args = ["test", "--match-contract", "CalibrateTest", "-vv"];
   log("calibrate.forge", { tape: tapeDir, args });
   const r = spawnSync("forge", args, { encoding: "utf8", env, maxBuffer: 64 << 20 });
