@@ -14,7 +14,9 @@ import { writeJson } from "./lib/files.js";
 import { errorMessage, log } from "./lib/log.js";
 import { newFetcherState } from "./lib/logs.js";
 import { makeRpc, type Hex, type Rpc } from "./lib/rpc.js";
-import { chainByName, CHAIN_NAMES, type ChainCfg } from "./lib/chains.js";
+import { chainByName, CHAIN_NAMES, maxHistorySpan, type ChainCfg } from "./lib/chains.js";
+import { ArchiveTokenError, windowGuard } from "./lib/window.js";
+import type { FetcherState } from "./lib/logs.js";
 
 import { VERSION } from "./version.js";
 export { VERSION };
@@ -43,7 +45,14 @@ function chainArg(v: string): ChainCfg {
 
 /** Read-only RPC for a chain; the URL comes from the chain's env var and is registered as a secret. */
 function rpcFor(c: ChainCfg): Rpc {
-  return makeRpc(rpcUrlFromEnv(c.rpcEnv), c.viemChain);
+  const r = makeRpc(rpcUrlFromEnv(c.rpcEnv), c.viemChain);
+  return c.archiveWindowOnly ? windowGuard(r, maxHistorySpan(c)) : r; // ADR-024: every call inside the window
+}
+/** Fetcher state for a chain: first range tried = the provider maximum (ADR-024). */
+function stateFor(c: ChainCfg): FetcherState {
+  const s = newFetcherState();
+  if (c.maxLogRange !== undefined) s.maxRange = c.maxLogRange;
+  return s;
 }
 const CHAIN_OPT = ["--chain <name>", `chain (${CHAIN_NAMES.join(", ")})`, "unichain"] as const;
 
@@ -51,6 +60,11 @@ async function run(fn: () => Promise<number>): Promise<void> {
   try {
     process.exitCode = await fn();
   } catch (e) {
+    if (e instanceof ArchiveTokenError) {
+      log("error", { message: "STOP: the provider refused an archive request (personal token required)", call: errorMessage(e) });
+      process.exitCode = ExitCode.RPC_CAPABILITY;
+      return;
+    }
     log("error", { message: errorMessage(e) });
     process.exitCode = e instanceof UsageError ? ExitCode.USAGE : ExitCode.VALIDATION_FAILED;
   }
@@ -94,7 +108,7 @@ export function buildProgram(): Command {
       run(async () => {
         const c = chainArg(o.chain);
         const id = poolArg(o.pool);
-        const r = await validatePool(rpcFor(c), id, newFetcherState(), { cacheDir: ".cache", chain: c });
+        const r = await validatePool(rpcFor(c), id, stateFor(c), { cacheDir: ".cache", chain: c });
         writeJson(o.out ?? `reports/validation/${id}.json`, r);
         process.stdout.write(JSON.stringify(r, null, 2) + "\n");
         if (r.archive && !r.archive.ok) return ExitCode.RPC_CAPABILITY;
@@ -117,7 +131,7 @@ export function buildProgram(): Command {
         const days = Number(o.days);
         if (!Number.isInteger(days) || days <= 0) throw new UsageError("--days must be a positive integer");
         const exclude = new Set(o.exclude.split(",").filter(Boolean).map((x) => poolArg(x)));
-        const r = await discoverPools(rpcFor(c), days, newFetcherState(), exclude, ".cache", { chain: c, requireProtocolFee: o.requireProtocolFee });
+        const r = await discoverPools(rpcFor(c), days, stateFor(c), exclude, ".cache", { chain: c, requireProtocolFee: o.requireProtocolFee });
         writeJson(o.out, r);
         process.stdout.write(JSON.stringify({ ...r, all: `${r.all.length} pools (see ${o.out})`, ...("closest" in r ? { closest: `${r.closest?.length} pools (see ${o.out})` } : {}) }, null, 2) + "\n");
         return r.ranked.length ? ExitCode.OK : ExitCode.VALIDATION_FAILED;
@@ -138,7 +152,7 @@ export function buildProgram(): Command {
       run(async () => {
         const c = chainArg(o.chain);
         const id = poolArg(o.pool);
-        const meta = await buildTape(rpcFor(c), id, newFetcherState(), {
+        const meta = await buildTape(rpcFor(c), id, stateFor(c), {
           chain: c,
           validationPath: o.validation ?? `reports/validation/${id}.json`,
           outDir: o.out ?? `tapes/${id}`,

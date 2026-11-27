@@ -19,6 +19,10 @@ export interface ChainCfg {
   /** timestamp = blockNumber + offset, or null when no formula is known (the cross-check is skipped) */
   timestampOffset: bigint | null;
   viemChain: Chain;
+  /** first eth_getLogs range tried by the adaptive fetcher (provider maximum); undefined = the full range */
+  maxLogRange?: bigint;
+  /** the endpoint serves archive state only inside the ADR-008 window: guard every call (cli/lib/window.ts) */
+  archiveWindowOnly: boolean;
 }
 
 export const CHAINS: Record<ChainCfg["name"], ChainCfg> = {
@@ -33,6 +37,7 @@ export const CHAINS: Record<ChainCfg["name"], ChainCfg> = {
     // measured 2026-11-27 at blocks 1, 16,000,000, 40,000,000, 65,029,916 (ADR-008 note)
     timestampOffset: 1_730_748_359n,
     viemChain: unichain,
+    archiveWindowOnly: false,
   },
   base: {
     name: "base",
@@ -44,6 +49,8 @@ export const CHAINS: Record<ChainCfg["name"], ChainCfg> = {
     rpcEnv: "RPC_BASE",
     timestampOffset: null, // Base launched with 2-second blocks; no verified linear formula — cross-check skipped
     viemChain: base,
+    maxLogRange: 50_000n, // PublicNode's stated eth_getLogs maximum; the fetcher halves on refusal
+    archiveWindowOnly: true, // PublicNode: "Archive requests require a personal token" outside ~60 days
   },
 };
 

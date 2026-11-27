@@ -11,6 +11,13 @@ export interface FetcherState {
   failures: number;
   calls: number;
   rateLimits: number;
+  /** ADR-024: largest range ever tried (provider maximum); undefined = start from the full range */
+  maxRange?: bigint;
+}
+
+/** Errors that must never be retried (ADR-024: archive refusal outside the window). */
+export function isFatal(msg: string): boolean {
+  return /personal token/i.test(msg);
 }
 
 export const newFetcherState = (): FetcherState => ({ successes: 0, failures: 0, calls: 0, rateLimits: 0 });
@@ -67,6 +74,7 @@ export async function fetchLogsAdaptive(
   if (toBlock < fromBlock) return { logs: out, truncated: false, coveredTo: fromBlock - 1n };
   const full = toBlock - fromBlock + 1n;
   let window = state.knownGood !== undefined && state.knownGood < full ? state.knownGood : full;
+  if (state.maxRange !== undefined && window > state.maxRange) window = state.maxRange;
   let cursor = fromBlock;
   let retries = 0;
   while (cursor <= toBlock) {
@@ -92,6 +100,7 @@ export async function fetchLogsAdaptive(
     } catch (e) {
       state.failures++;
       const msg = errorMessage(e);
+      if (isFatal(msg)) throw e;
       if (isRangeError(msg) && window > 1n) {
         const failed = end - cursor + 1n;
         if (state.knownBad === undefined || failed < state.knownBad) state.knownBad = failed;
@@ -118,6 +127,7 @@ export async function refineWindow(rpc: Rpc, filter: LogFilter, fromBlock: bigin
   if (state.knownGood === undefined || state.knownBad === undefined) return;
   let good = state.knownGood;
   let bad = state.knownBad;
+  if (state.maxRange !== undefined && bad > state.maxRange + 1n) bad = state.maxRange + 1n;
   while (bad - good > 1n && fromBlock + bad - 1n <= toBlock) {
     const mid = good + (bad - good) / 2n;
     state.calls++;
@@ -125,6 +135,7 @@ export async function refineWindow(rpc: Rpc, filter: LogFilter, fromBlock: bigin
       await rpc.getLogs(filter, fromBlock, fromBlock + mid - 1n);
       good = mid;
     } catch (e) {
+      if (isFatal(errorMessage(e))) throw e;
       if (!isRangeError(errorMessage(e))) break;
       bad = mid;
     }

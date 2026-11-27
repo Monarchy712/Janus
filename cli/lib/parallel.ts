@@ -1,5 +1,5 @@
 import { errorMessage, log } from "./log.js";
-import { fetchLogsAdaptive, refineWindow, type FetcherState } from "./logs.js";
+import { fetchLogsAdaptive, isFatal, refineWindow, type FetcherState } from "./logs.js";
 import type { Hex, LogFilter, RawLog, Rpc } from "./rpc.js";
 
 export interface WindowCache {
@@ -138,6 +138,11 @@ export async function fetchLogsParallel(
             opts.cache?.put(w.from, w.to, r.logs);
             break;
           } catch (e) {
+            if (isFatal(errorMessage(e))) {
+              stallErr = e as Error;
+              stop = true;
+              return;
+            }
             if (Date.now() - lastProgress > stallMs) {
               stallErr = new StallError(`no progress for ${Math.round(stallMs / 60000)} min: ${errorMessage(e)}`);
               stop = true;

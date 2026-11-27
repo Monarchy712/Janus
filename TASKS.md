@@ -68,7 +68,7 @@ Schedule and cuts per ADR-002; see docs/DECISIONS.md.
 
 ## Second pool (Base, protocol fees) — branch feature/second-pool
 - [x] ADR-024 Multi-chain support — owner: Claude — done: 2026-11-28 — evidence: `npm test` → 72 passed (cli/test/chains.test.ts 6 new); pool 1: calibrate FAIL 0 / raw hash 0x2191f069…a311, TwinTest 7,478 identical, AnchoredTest 0 arb trades, identity 0 violations ×5, R-01 byte-identical; canonical hash 0x2418cb57…7123 (cli code changed, ADR-022)
-- [ ] Base RPC probe — STOPPED 2026-11-28: chainId 8453, finalized 63,100,044, StateView confirmed (poolManager() = Base PoolManager), archive eth_call OK at finalized − 2,592,000; but every eth_getLogs fails ("request limit reached", even 1 block) → largest range 0 < 1,000 (reports/rpc-probe-base.json, ledger B-1..B-4). Waiting for a paid endpoint
+- [x] Base RPC probe (PublicNode) — owner: Claude — done: 2026-11-28 — evidence: `rpc probe --chain base` → chainId 8453, finalized 63,105,486, StateView confirmed, archive extsload OK at window start 60,515,440, largest pool-filtered getLogs range 50,000 (100,000: "exceed maximum block range: 50000"); reports/rpc-probe-base.json. Earlier public endpoint refused all getLogs (ledger B-4). Window guard: cli/lib/window.ts, `npm test` 77 passed
 - [x] Protocol-fee mechanics at the pin — owner: Claude — done: 2026-11-28 — evidence: docs/VERIFICATION_LEDGER.md PF-1..PF-4 (Pool.sol:105-106, ProtocolFees.sol:35-41, Pool.sol:286-307/385-397/439, ProtocolFeeLibrary.sol:17-45, PoolManager.sol:236-248); no path changes protocolFee without ProtocolFeeUpdated
 - [ ] Discovery on Base (reports/discovery-base.json)
 - [ ] Pool 2 validate / ADR-025 / tape / checkpoints

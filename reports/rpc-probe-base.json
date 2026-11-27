@@ -2,8 +2,8 @@
   "chain": "base",
   "chainId": 8453,
   "chainIdOk": true,
-  "latestBlock": "63104167",
-  "finalizedBlock": "63100044",
+  "latestBlock": "63112208",
+  "finalizedBlock": "63105486",
   "finalizedSource": "finalized",
   "contracts": {
     "poolManagerHasCode": true,
@@ -12,73 +12,28 @@
     "stateViewConfirmed": true
   },
   "archive": {
-    "block": "60508044",
+    "block": "60515440",
     "ok": true,
-    "detail": "PoolManager.extsload(0) at 60508044: 66 hex chars"
+    "detail": "PoolManager.extsload(0) at 60515440: 66 hex chars"
   },
-  "probePool": "0x0000000000000000000000000000000000000000000000000000000000000000",
-  "probePoolSource": "zero PoolId (busiest-pool lookup failed: RPC Request failed. | request limit reached)",
-  "largestPoolFilteredGetLogsRange": null,
+  "probePool": "0xc97f1dde805aba98c0768eec3bf9845777d041cbe2bd3b4d1667bc8bc9ecf628",
+  "probePoolSource": "most Swap logs in the last 200 finalized blocks",
+  "largestPoolFilteredGetLogsRange": "50000",
   "attempts": [
-    {
-      "size": "63100045",
-      "ok": false,
-      "reason": "RPC Request failed. | request limit reached"
-    },
-    {
-      "size": "10000000",
-      "ok": false,
-      "reason": "RPC Request failed. | request limit reached"
-    },
     {
       "size": "1000000",
       "ok": false,
-      "reason": "RPC Request failed. | request limit reached"
+      "reason": "RPC Request failed. | exceed maximum block range: 50000 | status 403"
     },
     {
       "size": "100000",
       "ok": false,
-      "reason": "RPC Request failed. | request limit reached"
+      "reason": "RPC Request failed. | exceed maximum block range: 50000 | status 403"
     },
     {
-      "size": "10000",
-      "ok": false,
-      "reason": "RPC Request failed. | request limit reached"
-    },
-    {
-      "size": "5000",
-      "ok": false,
-      "reason": "RPC Request failed. | request limit reached"
-    },
-    {
-      "size": "2000",
-      "ok": false,
-      "reason": "RPC Request failed. | request limit reached"
-    },
-    {
-      "size": "1000",
-      "ok": false,
-      "reason": "RPC Request failed. | request limit reached"
-    },
-    {
-      "size": "500",
-      "ok": false,
-      "reason": "RPC Request failed. | request limit reached"
-    },
-    {
-      "size": "100",
-      "ok": false,
-      "reason": "RPC Request failed. | request limit reached"
-    },
-    {
-      "size": "10",
-      "ok": false,
-      "reason": "RPC Request failed. | request limit reached"
-    },
-    {
-      "size": "1",
-      "ok": false,
-      "reason": "RPC Request failed. | request limit reached"
+      "size": "50000",
+      "ok": true,
+      "logs": 300
     }
   ]
 }

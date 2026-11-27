@@ -3,6 +3,7 @@ import { fsWindowCache } from "../lib/cache.js";
 import { ADDRESSES, DYNAMIC_FEE_FLAG, ERC20_META_ABI, MAX_LP_FEE, TOPIC } from "../lib/abi.js";
 import { blocksPerDays, CHAINS, finalityFallbackDepth, type ChainCfg } from "../lib/chains.js";
 import { finalizedBlock } from "../lib/finality.js";
+import { windowStartOf } from "../lib/window.js";
 import { errorMessage, log } from "../lib/log.js";
 import { isRangeError, type FetcherState } from "../lib/logs.js";
 import { fetchLogsParallel } from "../lib/parallel.js";
@@ -116,7 +117,9 @@ export async function discoverPools(rpc: Rpc, days: number, state: FetcherState,
   if (chainId !== chain.chainId) throw new Error(`RPC chainId ${chainId} != --chain ${chain.name} (${chain.chainId})`);
   const addr = ADDRESSES[chainId] as { poolManager: Hex };
   const fin = await finalizedBlock(rpc, finalityFallbackDepth(chain));
-  const fromBlock = fin.block - blocksPerDays(chain, days); // ADR-024: days × 86,400 / block time
+  let fromBlock = fin.block - blocksPerDays(chain, days); // ADR-024: days × 86,400 / block time
+  const ws = await windowStartOf(rpc); // never below a window-only endpoint's archive window
+  if (ws !== undefined && fromBlock < ws) fromBlock = ws;
 
   // 1. Initialize events in the window
   const inits = await fetchLogsParallel(rpc, { address: addr.poolManager, topics: [TOPIC.INITIALIZE] }, fromBlock, fin.block, state, {

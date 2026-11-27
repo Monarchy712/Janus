@@ -3,7 +3,8 @@ import { ADDRESSES, DYNAMIC_FEE_FLAG, ERC20_META_ABI, MAX_LP_FEE, STATE_VIEW_ABI
 import { CHAINS, finalityFallbackDepth, maxHistorySpan, type ChainCfg } from "../lib/chains.js";
 import { errorMessage, log } from "../lib/log.js";
 import { finalizedBlock } from "../lib/finality.js";
-import { findInitializeBlock } from "../lib/initsearch.js";
+import { findInitializeBlock, sqrtPriceAt } from "../lib/initsearch.js";
+import { windowStartOf } from "../lib/window.js";
 import { type FetcherState } from "../lib/logs.js";
 import { fetchLogsParallel } from "../lib/parallel.js";
 import { fsWindowCache } from "../lib/cache.js";
@@ -164,8 +165,25 @@ export async function validatePool(rpc: Rpc, poolId: Hex, state: FetcherState, o
 
   // 1. Initialize block by binary search over archive eth_call (ADR-007), then the log in that block
   let initBlockFound: bigint | null;
+  // ADR-024 window-only archive endpoints: if the pool is already initialized at the window start it is older than
+  // the ADR-008 window — reject it without searching further back; otherwise binary-search inside the window only.
+  let lo = 0n;
+  if (chain.archiveWindowOnly) {
+    lo = (await windowStartOf(rpc)) ?? (finalized > maxSpan ? finalized - maxSpan : 0n);
+    const atStart = await sqrtPriceAt(rpc, chainId, poolId, lo);
+    const older = atStart.sqrtPriceX96 !== 0n;
+    add(
+      `not initialized at the window start ${lo} (ADR-008, archive window)`,
+      !older,
+      older ? `sqrtPriceX96=${atStart.sqrtPriceX96} at ${lo}: the pool is older than the window; not searched further back` : `sqrtPriceX96=0 at ${lo} (${atStart.method})`,
+    );
+    if (older) {
+      res.historySpanBlocks = `>${finalized - lo}`;
+      return finish();
+    }
+  }
   try {
-    const s = await findInitializeBlock(rpc, chainId, poolId, 0n, finalized);
+    const s = await findInitializeBlock(rpc, chainId, poolId, lo, finalized);
     res.initSearch = { probes: s.probes, methods: s.methods };
     initBlockFound = s.block;
     res.archive = { block: str(finalized), method: Object.keys(s.methods).join("+"), ok: true, detail: `${s.probes} archive eth_calls` };
@@ -296,7 +314,7 @@ export async function probeRpc(rpc: Rpc, poolId: Hex | null, chain: ChainCfg = C
       contracts.stateViewPoolManager = `call failed: ${errorMessage(e).slice(0, 120)}`;
     }
     // archive: PoolManager.extsload(0) (owner slot) at the ADR-008 span limit below finalized
-    const old = finalized > maxHistorySpan(chain) ? finalized - maxHistorySpan(chain) : 1n;
+    const old = (await windowStartOf(rpc)) ?? (finalized > maxHistorySpan(chain) ? finalized - maxHistorySpan(chain) : 1n);
     try {
       const raw = await rpc.call(addr.poolManager, ("0x1e2eaeaf" + "0".repeat(64)) as Hex, old);
       archive = { block: str(old), ok: true, detail: `PoolManager.extsload(0) at ${old}: ${raw.length} hex chars` };
@@ -316,7 +334,10 @@ export async function probeRpc(rpc: Rpc, poolId: Hex | null, chain: ChainCfg = C
     }
     probePool ??= `0x${"0".repeat(64)}` as Hex;
   }
-  const sizes = [finalized + 1n, 10_000_000n, 1_000_000n, 100_000n, 10_000n, 5_000n, 2_000n, 1_000n, 500n, 100n, 10n, 1n];
+  const ws = await windowStartOf(rpc); // window-only endpoints: never probe below the archive window
+  const sizes = [finalized + 1n, 10_000_000n, 1_000_000n, 100_000n, 50_000n, 10_000n, 5_000n, 2_000n, 1_000n, 500n, 100n, 10n, 1n].filter(
+    (s) => ws === undefined || finalized + 1n - s >= ws,
+  );
   const attempts: { size: string; ok: boolean; logs?: number; reason?: string }[] = [];
   let largest: bigint | null = null;
   if (addr && probePool) {
