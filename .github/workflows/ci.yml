@@ -35,3 +35,6 @@ jobs:
 
       - name: npm test
         run: npm test
+
+      - name: tape verify (offline)
+        run: npm run janus -- tape verify --tape tapes/0x91891dfdad067e0b5e35d0ed2e8d965568c46e484619bda77ce6342a74dfb0e0

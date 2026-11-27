@@ -58,5 +58,7 @@ Schedule and cuts per ADR-002; see docs/DECISIONS.md.
 
 - [x] ADR-020 Bring-your-own-hook (StepFeeHook via config only) — owner: Claude — done: 2026-11-28 — evidence: benchmark twice → canonical hash 0x30d24703…7e63 identical; step-static Δ hedged +0.974 UNI; `forge test` → 82 passed; `npm test` → 62 passed
 
+- [x] Docs match reality (README, DEVELOPER_GUIDE, `calibrate` command added, CLI/doc audit, CI tape verify) — owner: Claude — done: 2026-11-28 — evidence: every `npm run janus --` command in README/DEVELOPER_GUIDE exists (`--help` audit); `tape verify` ok; `calibrate` → 7,478 swaps, FAIL 0, 15/15 checkpoints, calibration.json byte-identical
+
 ## P8 Final validation and submission — Dec 2 (Dec 3 buffer + submission only)
 - [ ] P8 Final validation (incl. README) — owner: — started: — done: — evidence:

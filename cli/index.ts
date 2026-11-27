@@ -7,6 +7,7 @@ import { ArchiveError, buildCheckpoints } from "./commands/checkpoints.js";
 import { buildTape } from "./commands/tape-build.js";
 import { runBenchmark, SchemaError } from "./commands/benchmark.js";
 import { renderReport } from "./commands/report.js";
+import { runCalibrate } from "./commands/calibrate.js";
 import { verifyTape } from "./commands/tape-verify.js";
 import { loadDotEnv, rpcUrlFromEnv, UsageError } from "./lib/env.js";
 import { writeJson } from "./lib/files.js";
@@ -168,6 +169,30 @@ export function buildProgram(): Command {
       }),
     );
 
+  program
+    .command("calibrate")
+    .description("Hookless calibration of a tape with the CALIBRATION_SPEC classifier (forge, offline); exit 4 on FAIL")
+    .requiredOption("--tape <dir>", "tape directory")
+    .action((o: { tape: string }) =>
+      run(async () => {
+        const r = runCalibrate(o.tape);
+        const s = r.summary;
+        process.stdout.write(
+          JSON.stringify(
+            s
+              ? { passed: r.passed, report: r.report, swaps: s.swaps, modeHistogram: s.modeHistogram, checkpointsCompared: s.checkpointsCompared, checkpointMismatches: s.checkpointMismatches, rawHash: s.rawHash }
+              : { passed: r.passed },
+            null,
+            2,
+          ) + "\n",
+        );
+        if (!r.passed) {
+          process.stderr.write(r.stdout.slice(-3000));
+          return ExitCode.CALIBRATION_FAIL;
+        }
+        return ExitCode.OK;
+      }),
+    );
   program
     .command("benchmark")
     .description("Run every configured hook x strategy through forge and write reports/results.json + tearsheet.json")

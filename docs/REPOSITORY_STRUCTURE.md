@@ -1,3 +1,5 @@
+> **Original plan from the blueprint, not the current layout.** The actual layout is described in the README ("Repository"). Not built: `JanusTest.sol` (library packaging cut, ADR-002), a separate `Ledger.sol` (the Ledger lives in `src/StrategyRunner.sol`), `scripts/` (everything is in `cli/`, ADR-003 #35). Added since: `src/StrategyRunner.sol`, `src/mocks/`, `examples/hooks/`, `test/Benchmark.t.sol` (one run per forge process).
+
 ```
 janus/  CLAUDE.md README.md NOTICE.md TASKS.md foundry.toml remappings.txt package.json tsconfig.json .env.example janus.config.json
   docs/     the 16 specs + DECISIONS.md

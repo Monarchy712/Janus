@@ -1,30 +1,89 @@
+# Developer guide
+
+Everything below exists and was run on 2026-11-28. Commands are `npm run janus -- <command>`; the CLI logs JSON lines
+to stderr and prints its result to stdout.
+
+## Setup
+
 ```bash
-git clone <repo> && cd janus && forge install && forge build && npm ci
-cp .env.example .env            # RPC_UNICHAIN (archive; debug optional) — never commit
-npm run janus -- pool validate --chain unichain --pool <POOL_ID>
-npm run janus -- tape build --chain unichain --pool <POOL_ID> --from <initBlock> --to <finalizedBlock>
-npm run janus -- tape verify --tape tapes/<POOL_ID>
-npm run janus -- checkpoints build --tape tapes/<POOL_ID> --every 500
-npm run janus -- calibrate --tape tapes/<POOL_ID>   # JANUS_TAPE_DIR=… forge test --match-contract CalibrateTest -vv
-npm run janus -- benchmark --config janus.config.json
-npm run janus -- report --input reports/results.json --output reports/index.html
+git clone --recurse-submodules <repo-url> janus && cd janus
+forge build                                  # Foundry 1.9.0, solc 0.8.26
+npm ci                                       # Node >= 22.12
+cp .env.example .env                         # only for commands marked RPC; never commit .env
 ```
 
-**Exit codes:** 0 ok, 1 usage error, 2 validation failed, 3 RPC lacks a needed capability, 4 calibration FAIL, 5 schema invalid.
+`.env` holds `RPC_UNICHAIN=<archive RPC URL>` (Unichain mainnet, chain 130). It needs archive `eth_call` and
+pool-filtered `eth_getLogs`; the CLI adapts to the provider's block-range limit (ADR-004, ADR-007). The URL is never
+printed, written to a file or passed to forge.
 
-**Config file.** `{tape, benchFrom, refPriceCsv|null, gasPriceWei, runs: [{id, hook, hookArgs, strategy, strategyArgs, budget0, budget1}]}`. The CLI passes each run to Foundry as `JANUS_RUN_JSON`. Hooks are deployed with `deployCodeTo`; strategies with `vm.deployCode`.
+## Commands
 
-**Adding Janus to your own repo.** Run `forge install <org>/janus`, add the remapping `janus/=lib/janus/src/`, then write a test like this:
+| Command | Network | What it does |
+|---|---|---|
+| `rpc probe --pool <poolId> [--out reports/rpc-probe.json]` | RPC | chainId, latest/finalized block, largest pool-filtered `eth_getLogs` range |
+| `pool validate --pool <poolId> [--chain unichain] [--out reports/validation/<poolId>.json]` | RPC | finds Initialize by archive binary search, recomputes the PoolId, checks hooks = 0, ERC20/ERC20, static fee, history span ≤ 5,200,000 blocks, then counts swaps (capped at 30,001) and ProtocolFeeUpdated events |
+| `pool discover [--days 30] [--exclude <ids>] [--out reports/discovery.json]` | RPC | scans recent Initialize events and ranks hookless static-fee pools with 2,000–30,000 swaps |
+| `tape build --pool <poolId> [--chain unichain] [--to <block>] [--out tapes/<poolId>] [--validation <path>] [--concurrency 4]` | RPC | downloads all five event types from Initialize to `--to` (default: finalized), checks every block hash, writes `tape.jsonl`, `tape.bin.NNN`, `meta.json`, `ledger.json`; resumable via `.cache/` |
+| `tape verify --tape <dir> [--rpc]` | offline (RPC with `--rpc`) | recomputes the tape hash, ordering, counts and chunk bytes; `--rpc` also re-checks block hashes |
+| `checkpoints build --tape <dir> [--every 500]` | RPC | StateView snapshots every N events plus the last block → `checkpoints.json`, `checkpoints/NNN.bin` |
+| `calibrate --tape <dir>` | offline | runs `forge test --match-contract CalibrateTest` on the tape (hookless, swap classifier, two runs) → `reports/calibration/<tape>/{calibration.json, swaps.jsonl, checkpoints.jsonl, fails.jsonl}` |
+| `benchmark [--config janus.config.json] [--skip-forge]` | offline | one forge process per configured run (`BenchmarkTest`), then metrics, headline and tearsheet → `reports/results.json`, `reports/tearsheet.json`; prints the canonical tearsheet hash. `--skip-forge` reuses existing raw exports |
+| `report [--input reports/results.json] [--output reports/index.html]` | offline | static HTML report with inline SVG |
 
-```solidity
-contract MyJanus is JanusTest {
-    function hookArtifact() internal pure override returns (string memory) { return "MyHook.sol:MyHook"; }
-    function hookFlags() internal pure override returns (uint160) { return uint160(0x08C0); }
-    function hookArgs() internal view override returns (bytes memory) { return abi.encode(manager, uint24(3000)); }
-    function test_benchmark() public { _runBenchmark("tapes/sample", "StaticRange.sol:StaticRange", abi.encode(int24(600))); }
-}
+`npm run fixture` regenerates `tapes/fixture` (the synthetic tape used by Solidity unit tests).
+
+Exit codes: 0 ok · 1 usage error · 2 validation failed / other error · 3 RPC lacks a needed capability · 4 calibration
+FAIL · 5 tearsheet schema invalid.
+
+## Benchmark configuration (`janus.config.json`)
+
+| Field | Meaning |
+|---|---|
+| `tape` | tape directory (the committed one is `tapes/0x91891dfd…b0e0`) |
+| `benchFrom` | first benchmark block; `"0"` = the block of the event at 50% of the tape |
+| `withdrawalBlock` | block at which metrics are split into preWithdrawal / postWithdrawal segments |
+| `anchored` | `true`: residual re-anchoring arbitrageur after each block (ADR-015); `false`: orderFlowFixed-only |
+| `budgetBps` | strategy liquidity at entry as bps of active pool liquidity (default 1000 = 10%) |
+| `gasPriceWei` | assumption used only for `rebalanceCostWei` |
+| `refPriceCsv` | must be `null` (external reference prices are not implemented) |
+| `runs[]` | `{ id, hook, strategy, strategyArgs }` |
+| `runs[].hook` | `{ name, artifact: "File.sol:Contract", flags: "0x…", constructorArgs: { types, values }, setBandAtBench? }`; `name: "FixedFeeHook"` marks the baseline; values may use `$manager`, `$curator`, `$backgroundRouter`, `$strategyRouter`, `$routers` |
+| `runs[].strategy` | `StaticRange` (`width`) or `BandRebalance` (`width`, `margin`, `cooldown`); `width` must be a multiple of the tick spacing |
+
+Every non-baseline hook is compared with the FixedFeeHook run that has the same strategy, so keep one per strategy.
+
+## Adding a hook
+
+Put the contract in `examples/hooks/` (compiled with the project via `script = "examples"` in `foundry.toml`), add a
+run as above, run `benchmark` and `report`. Requirements: the permission bits in `flags` must match what the
+constructor validates (the hook is deployed with `deployCodeTo` at an address with exactly those bits), and the hook
+must not need hookData, return deltas, its own token balances or external protocols. See the compatibility matrix in
+the README. Example: `examples/hooks/StepFeeHook.sol`.
+
+## Outputs
+
+| Path | Content |
+|---|---|
+| `reports/calibration/<tape>/calibration.json` | mode histogram, FAILs, checkpoint results, raw hash (deterministic; runtime is in the ignored `calibration-runtime.json`) |
+| `reports/calibration/<tape>/swaps.jsonl` | the classifier's mode, amountSpecified and price limit per swap (the TWIN input) |
+| `reports/raw/<tape>/<runId>.jsonl` | header with labels, then one record per tape block from `benchFrom` |
+| `reports/raw/<tape>/<runId>.run.json` | deployed hook/strategy codehashes and the raw-export hash recorded by forge |
+| `reports/results.json` | metrics per run and segment, arbitrage identity, headlines |
+| `reports/tearsheet.json` | schema `janus.tearsheet/0.1` (`schemas/tearsheet-v0.1.json`), canonical hash |
+| `reports/index.html` | the report |
+
+## Tests
+
+```bash
+forge test --no-match-contract Benchmark     # BenchmarkTest only runs when the CLI sets JANUS_RUN_JSON
+npm run lint && npm test
 ```
 
-**Hook compatibility.**
-- Supported: beforeSwap/afterSwap that need no hookData, beforeSwap fee overrides, liquidity gating by router allowlist, logic based on block time and number.
-- Not supported: hookData or signatures, tx.origin-based logic, return-delta hooks, async settlement, dependencies on external protocols, proxies.
+Environment variables used by tests: `JANUS_TAPE_DIR` (CalibrateTest, NaiveReplayTest; defaults to the committed
+tape / fixture) and `JANUS_RUN_JSON` (BenchmarkTest, set by the CLI).
+
+## Not implemented (future work)
+
+- Packaging Janus as a forge-installable library with a `JanusTest` base contract (cut in ADR-002).
+- The curated-only background-liquidity counterfactual for CuratedRangeHook.
+- External reference prices (`refPriceCsv`), trace validation, chains other than Unichain.
