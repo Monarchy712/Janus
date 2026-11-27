@@ -72,26 +72,29 @@ function lineChart(title: string, series: Series[], opts: { markerX?: number; ma
 function barChart(title: string, groups: { name: string; bars: { name: string; cls: string; v: number }[] }[], unit: string) {
   const W = 760;
   const rowH = 22;
-  const L = 250;
+  const headH = 22;
+  const L = 150;
   const R = 90;
-  const rows = groups.flatMap((g) => g.bars.map((b) => ({ g: g.name, ...b })));
-  const H = rows.length * rowH + groups.length * 10 + 24;
-  const maxAbs = Math.max(1e-18, ...rows.map((r) => Math.abs(r.v)));
+  const H = groups.reduce((h, g) => h + headH + g.bars.length * rowH + 8, 0) + 24;
+  const maxAbs = Math.max(1e-18, ...groups.flatMap((g) => g.bars.map((b) => Math.abs(b.v))));
   const x0 = L + (W - L - R) / 2;
   const sx = (v: number) => x0 + (v / maxAbs) * ((W - L - R) / 2);
-  let y = 8;
-  let svg = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(title)}"><line class="zero" x1="${x0}" x2="${x0}" y1="0" y2="${H - 16}"/>`;
+  let y = 4;
+  let svg = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(title)}">`;
   for (const g of groups) {
+    svg += `<text class="gh" x="8" y="${y + 15}">${esc(g.name)}</text>`;
+    y += headH;
     for (const b of g.bars) {
       const x = Math.min(sx(0), sx(b.v));
-      svg += `<text class="ax" x="${L - 8}" y="${y + 15}" text-anchor="end">${esc(g.name)} · ${esc(b.name)}</text>`;
+      svg += `<text class="ax" x="${L - 8}" y="${y + 15}" text-anchor="end">${esc(b.name)}</text>`;
       svg += `<rect class="bar ${b.cls}" x="${x}" y="${y + 4}" width="${Math.max(1, Math.abs(sx(b.v) - sx(0)))}" height="${rowH - 8}"/>`;
       svg += `<text class="ax" x="${W - R + 6}" y="${y + 15}">${b.v >= 0 ? "+" : ""}${b.v.toFixed(4)}</text>`;
       y += rowH;
     }
-    y += 10;
+    svg += `<line class="zero" x1="${x0}" x2="${x0}" y1="${y - g.bars.length * rowH}" y2="${y}"/>`;
+    y += 8;
   }
-  svg += `<text class="ax" x="${x0}" y="${H - 2}" text-anchor="middle">${esc(unit)} (bars scaled to the largest |value|)</text></svg>`;
+  svg += `<text class="ax" x="${x0}" y="${H - 4}" text-anchor="middle">${esc(unit)} (bars scaled to the largest |value|)</text></svg>`;
   return `<figure><figcaption>${esc(title)}</figcaption>${svg}</figure>`;
 }
 
@@ -161,7 +164,7 @@ main{max-width:860px;margin:0 auto;padding:24px 16px 64px}h1{font-size:24px;marg
 .sub{color:var(--muted);margin:0 0 16px}.labels{display:flex;flex-wrap:wrap;gap:8px;padding:12px;border-radius:10px;background:var(--warn-bg);color:var(--warn-fg);margin:12px 0 4px}
 .labels b{font-weight:600}.pill{border:1px solid currentColor;border-radius:999px;padding:2px 10px;font-size:13px}
 figure{margin:16px 0;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px}figcaption{font-weight:600;margin-bottom:6px}
-svg{width:100%;height:auto;display:block}.grid{stroke:var(--grid)}.ax{fill:var(--muted);font-size:11px}.zero{stroke:var(--muted)}
+svg{width:100%;height:auto;display:block}.grid{stroke:var(--grid)}.ax{fill:var(--muted);font-size:11px}.gh{fill:var(--fg);font-size:12px;font-weight:600}.zero{stroke:var(--muted)}
 .ln{fill:none;stroke-width:1.4}.hist{stroke:var(--hist);stroke-width:2;stroke-dasharray:4 3}.marker{stroke:var(--mark);stroke-dasharray:3 3}.mk{fill:var(--mark);font-size:11px}
 .ln.s1{stroke:var(--s1)}.ln.s2{stroke:var(--s2)}.ln.s3{stroke:var(--s3)}.ln.s4{stroke:var(--s4)}.bar.s1{fill:var(--s1)}.bar.s2{fill:var(--s2)}.bar.s3{fill:var(--s3)}
 .legend{display:flex;flex-wrap:wrap;gap:12px;font-size:12px;color:var(--muted);margin-top:6px}.sw{display:inline-block;width:14px;height:3px;margin-right:6px;vertical-align:middle;background:var(--muted)}

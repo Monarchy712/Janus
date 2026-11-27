@@ -47,11 +47,11 @@ Schedule and cuts per ADR-002; see docs/DECISIONS.md.
 
 ## P6 Metrics — Dec 1
 - [x] P6-T1 Raw export — owner: Claude — started: 2026-11-27 — done: 2026-11-27 — evidence: `forge test --match-contract MatrixTest -vv` → 4 passed; each of fixed-static, fixed-band, curated-static, curated-band run twice with identical rawExportHash, raw file and summary; reports/raw/0x91891dfd…b0e0/<runId>.jsonl (3,339 records from benchFrom + header) and .summary.json; full suite `67 tests passed, 0 failed` (ADR-014). Metrics aggregation (P6-T2) not started
-- [ ] P6-T2 Metrics — owner: — started: — done: — evidence:
+- [x] P6-T2 Metrics — owner: Claude — started: 2026-11-27 — done: 2026-11-27 — evidence: `npm test` → cli/test/metrics.test.ts (U-09: METRICS_SPEC worked example LVR 1.6 / fees 2.0 / hedged 0.4, IL, net PnL; fees per block, time in range, missed fees, idle share, markouts; headline decomposition) pass; full/pre/post-withdrawal segments; every metric labelled (ADR-018)
 
 ## P7 CLI and reports — Dec 1
-- [ ] P7-T1 Benchmark command (incl. JanusTest.sol, Benchmark.t.sol) — owner: — started: — done: — evidence:
-- [ ] P7-T2 Tearsheet and HTML — owner: — started: — done: — evidence:
+- [x] P7-T1 Benchmark command (Benchmark.t.sol; JanusTest.sol not built — packaging cut by ADR-002) — owner: Claude — started: 2026-11-27 — done: 2026-11-27 — evidence: `npm run janus -- benchmark --config janus.config.json` → 4 forge runs, reports/results.json, exit 0 in 16 s
+- [x] P7-T2 Tearsheet and HTML — owner: Claude — started: 2026-11-27 — done: 2026-11-27 — evidence: tearsheet validated with Ajv; `npm test` U-10 + schema tests pass; R-01: two full benchmark runs → identical canonical hash 0x91e7102b…9948 (tearsheet.json and results.json byte-identical); `npm run janus -- report` → reports/index.html (inline SVG, light/dark, labels banner), checked in the browser pane
 
 ## P8 Final validation and submission — Dec 2 (Dec 3 buffer + submission only)
 - [ ] P8 Final validation (incl. README) — owner: — started: — done: — evidence:
