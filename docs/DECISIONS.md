@@ -70,7 +70,7 @@ Format (from docs/IMPLEMENTATION_PLAN.md): `## ADR-NNN Title — Date — Status
   - #7: The nine code-spec sections stay in docs/research/JANUS_BLUEPRINT.md as reference specs. Read them there when implementing, applying the rename mapping (ADR-000). Do not copy them into docs/.
   - #10: INIT and PFEE tape lines use sender = zero address.
   - #11: Solidity reads the PoolKey from meta.json (small file, vm.parseJson). tape.bin holds events only.
-  - #12: Before filtering ProtocolFeeUpdated by args {id}, grep its declaration in lib/v4-core (v4.0.0) and confirm id is indexed. Re-verify Findings 10, 12 and 13 against lib/ at v4.0.0, not main.
+  - #12: Before filtering ProtocolFeeUpdated by args {id}, grep its declaration in lib/v4-core (v4.0.0) and confirm id is indexed. Re-verify Findings 10, 12 and 13 against lib/ at v4.0.0, not main. **Closed 2026-11-27:** `id` is indexed (`IProtocolFees.sol:23`); Findings 10, 11, 12, 13, 15, 16 re-verified at v4.0.0 with file:line in docs/VERIFICATION_LEDGER.md "Re-verification at the pin". No discrepancies.
   - #13: Skip the main-vs-v4.0.0 diff unless calibration fails. If needed, clone main into /tmp, never into lib/.
   - #14: "One unlock per event" applies to MODIFY, SWAP and DONATE only.
   - #15: One shared log fetcher with adaptive range halving for both validation and tape build. Default step 2,000 blocks.

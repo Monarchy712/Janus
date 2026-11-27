@@ -37,3 +37,32 @@
 - **Protocol fees.** Unichain is in neither v4 fee-activation proposal, so ProtocolFeeUpdated events are unlikely for this pool. The tape builder still scans for them.
 - **BUSL Change License.** Sources disagree (GPL-2.0-or-later vs MIT). Quote the licence file at the pinned commit rather than either summary.
 - **Enrichment did not run.** As noted at the top, the `enrich_draft` pass failed, so some claims lack named-source substitutions.
+
+## Re-verification at the pin (ADR-003 #12), 2026-11-27
+
+Source: `lib/v4-core` at tag `v4.0.0` = `e50237c43811bd9b526eff40f26772152a42daba` (`git -C lib/v4-core rev-parse HEAD`). Paths below are under `lib/v4-core/src/`. All claims match; nothing contradicts the docs.
+
+| Finding | Claim | v4.0.0 evidence | Result |
+|---|---|---|---|
+| 10 | `setProtocolFee` only by `protocolFeeController`, emits `ProtocolFeeUpdated(id, newProtocolFee)`; `setProtocolFeeController` is `onlyOwner` | `ProtocolFees.sol:29-31` (`onlyOwner`, emits `ProtocolFeeControllerUpdated`), `:35-40` (`InvalidCaller` unless controller; `ProtocolFeeTooLarge` unless `isValidProtocolFee`; emit); `interfaces/IProtocolFees.sol:23` `event ProtocolFeeUpdated(PoolId indexed id, uint24 protocolFee)` — `id` is indexed | CONFIRMED |
+| 11 | 12-bit per direction | `libraries/ProtocolFeeLibrary.sol:17-23`: zeroForOne = `self & 0xfff`, oneForZero = `self >> 12`; `:8` `MAX_PROTOCOL_FEE = 1000`; `:25-35` validity | CONFIRMED |
+| 12 | fee selection | `libraries/Pool.sol:286-287` per-direction protocol fee; `:303-305` `lpFee = lpFeeOverride.isOverride() ? removeOverrideFlagAndValidate() : slot0.lpFee()`; `:307` `swapFee = protocolFee == 0 ? lpFee : calculateSwapFee(protocolFee, lpFee)`; `ProtocolFeeLibrary.sol:38-46` `swapFee = pf + lp − pf·lp/1e6` | CONFIRMED |
+| 12 | exact-output iff `amountSpecified > 0` | `Pool.sol:371` (`if (params.amountSpecified > 0)` exact output), `:313` (`InvalidFeeForExactOut` if `swapFee >= 1e6` and exact output); `SwapMath.sol:61` `exactIn = amountRemaining < 0`; `interfaces/IPoolManager.sol:146-152` ("negative (exactIn) … positive (exactOut)") | CONFIRMED |
+| 12 | zero amount | `PoolManager.sol:191` reverts `SwapAmountCannotBeZero`; `Pool.sol:320` returns early (unreachable from PoolManager) | CONFIRMED |
+| 12 | price limits | `Pool.sol:322-338`: zeroForOne needs `limit < current` (else `PriceLimitAlreadyExceeded`) and `limit > MIN_SQRT_PRICE` (else `PriceLimitOutOfBounds`); mirror for oneForZero with `MAX_SQRT_PRICE`. So `MIN_SQRT_PRICE+1` / `MAX_SQRT_PRICE−1` are valid non-binding limits | CONFIRMED |
+| 12 | step loop | `Pool.sol:344` `while (!(amountSpecifiedRemaining == 0 \|\| sqrtPrice == limit))`; `:347-359` next initialized tick within one word, clamped to MIN/MAX_TICK; `:362-368` `computeSwapStep(price, getSqrtPriceTarget(...), liquidity, remaining, swapFee)`; `:371-382` exact-out: `remaining −= amountOut`, `calculated −= amountIn+fee`; exact-in: `remaining += amountIn+fee`, `calculated += amountOut` | CONFIRMED |
+| 12 | protocol cut | `Pool.sol:385-398`: `delta = swapFee == protocolFee ? feeAmount : (amountIn+feeAmount)·protocolFee/1e6`; `feeAmount −= delta` | CONFIRMED |
+| 12 | fee growth only with liquidity | `Pool.sol:401-407` | CONFIRMED |
+| 12 | tick after a step | `Pool.sol:413-436`: on reaching the next price, cross if initialized (`:415-428`, liquidityNet negated for zeroForOne) and `tick = zeroForOne ? tickNext−1 : tickNext` (`:431`); otherwise `getTickAtSqrtPrice` if the price moved (`:433-436`) | CONFIRMED |
+| 12 | delta sign | `Pool.sol:453-461`: `(amountSpecified − remaining)` on the specified side, `amountCalculated` on the other — caller's perspective (negative = owed by the swapper). Finding 25 | CONFIRMED |
+| — | `SwapMath.computeSwapStep` exact-input branch | `SwapMath.sol:63-86`: `remLessFee = floor(|rem|·(1e6−fee)/1e6)`; `amountIn` to target rounded **up**; if `remLessFee >= amountIn` → reach target, `fee = ceil(amountIn·fee/(1e6−fee))` (`:72-74`); else `amountIn = remLessFee`, price from input, **`fee = |rem| − amountIn`** (whole remainder, `:82`); `amountOut` rounded **down** (`:84-86`) | CONFIRMED |
+| — | `computeSwapStep` exact-output branch | `SwapMath.sol:87-105`: `amountOut` to target rounded down, capped at remaining (`:91-99`); `amountIn` rounded **up** (`:100-102`); `fee = ceil(amountIn·fee/(1e6−fee))` (`:104`) | CONFIRMED |
+| 6 | Swap event `fee` | `PoolManager.sol:228-248`: `_swap` emits `Swap(id, msg.sender, delta.amount0(), delta.amount1(), result.sqrtPriceX96, result.liquidity, result.tick, swapFee)` before `afterSwap`; `swapFee` is the value from `Pool.sol:307`, i.e. the **combined LP+protocol fee after any hook override** | CONFIRMED (event fee includes the protocol fee) |
+| 13 | hook flags, mask | `libraries/Hooks.sol:26` `ALL_HOOK_MASK = (1<<14)−1`; `:28-46` flags (BEFORE_ADD_LIQUIDITY `1<<11`, BEFORE_SWAP `1<<7`, AFTER_SWAP `1<<6`) | CONFIRMED |
+| 13 | hookless ⇒ static fee | `Hooks.sol:121-125` | CONFIRMED |
+| 13 | beforeSwap 96 bytes; fee parsed only on dynamic pools; self-call skipped | `Hooks.sol:252` (self-call), `:258` (`result.length != 96` → `InvalidHookResponse`), `:262` (`if (key.fee.isDynamicFee()) lpFeeOverride = result.parseFee()`) | CONFIRMED |
+| 13 | failures wrapped | `Hooks.sol:136` `bubbleUpAndRevertWith(..., HookCallFailed.selector)` | CONFIRMED |
+| 15 | LP fee constants | `libraries/LPFeeLibrary.sol:15,19,22,25`; `isDynamicFee` is `self == 0x800000` (`:30-32`) | CONFIRMED |
+| 16 | `getInitialLPFee` = 0 for dynamic pools | `LPFeeLibrary.sol:51-56` (`if (self.isDynamicFee()) return 0`); used at `PoolManager.sol:127` | CONFIRMED by source (test in P4-T1) |
+
+**Consequences for calibration.** (1) The fee-state pre-check must compare the recorded `fee` with the *combined* fee for the swap's direction: `pf == 0 ? lpFee : pf + lpFee − pf·lpFee/1e6` with `pf` the direction's 12-bit protocol fee. (2) In the exact-input "exhaust" branch the whole remainder becomes fee (`SwapMath.sol:82`), so an exact-input replay can match price and amounts while charging a different fee than the original exact-output or limit call; per-swap fields cannot see this, the checkpoint fee-growth comparison can.
