@@ -1,0 +1,129 @@
+{
+  "schema": "janus.validation/0.1",
+  "chainId": 8453,
+  "chain": "base",
+  "poolManager": "0x498581ff718922c3f8e6a244956af099b2652b2b",
+  "stateView": "0xa3c0c9b65bad0b08107aa264b0f3db444b867a71",
+  "poolId": "0xa06fe0abc6419e4059e56db2c78ce38ebe941af0932e52213a2a95d1bbad52ea",
+  "finalizedBlock": "63111575",
+  "finalizedSource": "finalized",
+  "pass": true,
+  "meetsSelectionRule": true,
+  "checks": [
+    {
+      "name": "chainId == 8453",
+      "pass": true,
+      "detail": "chainId=8453"
+    },
+    {
+      "name": "not initialized at the window start 60519575 (ADR-008, archive window)",
+      "pass": true,
+      "detail": "sqrtPriceX96=0 at 60519575 (StateView.getSlot0)"
+    },
+    {
+      "name": "archive eth_call (Initialize binary search)",
+      "pass": true,
+      "detail": "23 archive eth_calls"
+    },
+    {
+      "name": "Initialize found",
+      "pass": true,
+      "detail": "block 62635829 (binary search: 62635829)"
+    },
+    {
+      "name": "PoolId recomputes",
+      "pass": true,
+      "detail": "keccak256(PoolKey)=0xa06fe0abc6419e4059e56db2c78ce38ebe941af0932e52213a2a95d1bbad52ea"
+    },
+    {
+      "name": "hooks == 0",
+      "pass": true,
+      "detail": "hooks=0x0000000000000000000000000000000000000000"
+    },
+    {
+      "name": "static fee (fee != 0x800000, fee <= 1,000,000)",
+      "pass": true,
+      "detail": "fee=100"
+    },
+    {
+      "name": "currency0 non-zero (ERC20/ERC20)",
+      "pass": true,
+      "detail": "currency0=0x4200000000000000000000000000000000000006"
+    },
+    {
+      "name": "ERC20 metadata 0x4200000000000000000000000000000000000006",
+      "pass": true,
+      "detail": "hasCode=true decimals=18 symbol=WETH"
+    },
+    {
+      "name": "ERC20 metadata 0x5dff95dd65791010e59534050d892a4f1b98ab1a",
+      "pass": true,
+      "detail": "hasCode=true decimals=18 symbol=VIOR"
+    },
+    {
+      "name": "history span <= 2592000 blocks (ADR-008)",
+      "pass": true,
+      "detail": "finalized 63111575 - Initialize 62635829 = 475746 blocks (~11.0 days)"
+    }
+  ],
+  "initialize": {
+    "blockNumber": "62635829",
+    "blockHash": "0xd6629525040b00804b001fc437746d6d21df5d725baf8df2e70e49de0f75c7fb",
+    "transactionHash": "0xdca221479c562e8c84d87467531330297861935908c48dc2ce041826d6f07de0",
+    "transactionIndex": 11,
+    "logIndex": 70,
+    "sqrtPriceX96": "792280926924313289846529216293289",
+    "tick": 184216
+  },
+  "poolKey": {
+    "currency0": "0x4200000000000000000000000000000000000006",
+    "currency1": "0x5dff95dd65791010e59534050d892a4f1b98ab1a",
+    "fee": 100,
+    "tickSpacing": 1,
+    "hooks": "0x0000000000000000000000000000000000000000"
+  },
+  "tokens": [
+    {
+      "address": "0x4200000000000000000000000000000000000006",
+      "decimals": 18,
+      "symbol": "WETH",
+      "name": "Wrapped Ether",
+      "hasCode": true
+    },
+    {
+      "address": "0x5dff95dd65791010e59534050d892a4f1b98ab1a",
+      "decimals": 18,
+      "symbol": "VIOR",
+      "name": "Vanguard Iran Oil Reserve",
+      "hasCode": true
+    }
+  ],
+  "swapCount": "2709",
+  "historySpanBlocks": "475746",
+  "swapCountCapped": false,
+  "protocolFeeUpdatedCount": "1",
+  "protocolFeeUpdatedCountComplete": true,
+  "archive": {
+    "block": "63111575",
+    "method": "StateView.getSlot0",
+    "ok": true,
+    "detail": "23 archive eth_calls"
+  },
+  "initSearch": {
+    "probes": 23,
+    "methods": {
+      "StateView.getSlot0": 23
+    }
+  },
+  "logFetch": {
+    "largestKnownGoodRange": "50000",
+    "calls": 11,
+    "failures": 0,
+    "rateLimits": 0,
+    "concurrency": {
+      "initial": 4,
+      "min": 4,
+      "final": 4
+    }
+  }
+}

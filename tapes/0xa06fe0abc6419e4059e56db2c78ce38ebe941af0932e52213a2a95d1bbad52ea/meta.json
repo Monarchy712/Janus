@@ -1,0 +1,81 @@
+{
+  "schema": "janus.tape/0.1",
+  "chainId": "8453",
+  "poolManager": "0x498581ff718922c3f8e6a244956af099b2652b2b",
+  "stateView": "0xa3c0c9b65bad0b08107aa264b0f3db444b867a71",
+  "poolId": "0xa06fe0abc6419e4059e56db2c78ce38ebe941af0932e52213a2a95d1bbad52ea",
+  "poolKey": {
+    "currency0": "0x4200000000000000000000000000000000000006",
+    "currency1": "0x5dff95dd65791010e59534050d892a4f1b98ab1a",
+    "fee": "100",
+    "tickSpacing": "1",
+    "hooks": "0x0000000000000000000000000000000000000000"
+  },
+  "tokens": [
+    {
+      "address": "0x4200000000000000000000000000000000000006",
+      "decimals": "18",
+      "symbol": "WETH"
+    },
+    {
+      "address": "0x5dff95dd65791010e59534050d892a4f1b98ab1a",
+      "decimals": "18",
+      "symbol": "VIOR"
+    }
+  ],
+  "fromBlock": "62635829",
+  "toBlock": "63113253",
+  "fromBlockHash": "0xd6629525040b00804b001fc437746d6d21df5d725baf8df2e70e49de0f75c7fb",
+  "toBlockHash": "0xa0f141754898071c4670726394c21e23b3689c924dab87b6a776a5f133789297",
+  "events": {
+    "INIT": 1,
+    "MODIFY": 1,
+    "SWAP": 2709,
+    "DONATE": 0,
+    "PFEE": 1,
+    "total": 2712
+  },
+  "tapeHash": "0x8d91e327530508d2ad77bc11aec5387477a40960227852eeaa29877306a561b9",
+  "chunkSize": "2000",
+  "chunkCount": "2",
+  "chunks": [
+    {
+      "file": "tape.bin.000",
+      "events": 2000,
+      "keccak256": "0x6d87d6b87d1616679d865b04f4c9646f53c9e545ba732c900134ce851c76e55d"
+    },
+    {
+      "file": "tape.bin.001",
+      "events": 712,
+      "keccak256": "0x3c51bc6a2a398409482207aaa89d50ea777d6b02655ddbf90987763c01f2f255"
+    }
+  ],
+  "chain": "base",
+  "finalizedBlockAtBuild": "63113253",
+  "finalizedSource": "finalized",
+  "duplicatesRemoved": 0,
+  "timestamps": {
+    "source": "log.blockTimestamp",
+    "formulaCrossCheck": "skipped: no known timestamp formula for base (ADR-024)",
+    "formulaMismatches": null
+  },
+  "ledger": {
+    "windows": 10,
+    "file": "ledger.json"
+  },
+  "rpc": {
+    "largestKnownGoodRange": "50000",
+    "concurrency": {
+      "initial": 4,
+      "min": 4,
+      "final": 4
+    },
+    "logCalls": 11,
+    "headerCalls": 2503,
+    "rateLimits": 0,
+    "archive": true
+  },
+  "toolVersion": "janus/0.1.0",
+  "v4CorePin": "v4.0.0@e50237c43811bd9b526eff40f26772152a42daba",
+  "createdAt": "2026-11-27T21:14:53.935Z"
+}
