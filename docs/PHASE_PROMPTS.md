@@ -1,0 +1,8 @@
+- **Tape builder (P1):** "Implement P1-T1 to P1-T3 per TAPE_FORMAT. Probe my RPC's capabilities first and print the results. Validate pool 0xbd0f…8939, falling back to 0x77ea…59c9. Never hard-code pool metadata. Commit validation.json and the sample tape, report the event counts and tape hash, then stop."
+- **ReplayRouter (P2):** "Implement ReplayRouter, TapeReader and the hookless TapeReplay per REPLAY_SPEC. Grep every v4-core signature in lib/ before using it. Pass U-04, U-05, V-01 and I-01. Report naive-replay FAIL counts grouped by the first field that differs, then stop."
+- **Calibration (P3):** "Implement the classifier exactly as specified, writing the synthetic tests first. Run full calibration and write reports/calibration.json. Debug the first FAIL using a pre-state dump and StateView at the previous block. Add no tolerances. Report go/no-go evidence by Nov 23."
+- **Hooks (P4):** "First prove how getInitialLPFee and the event fee field behave on a dynamic-fee key. Then implement FixedFeeHook and pass I-07. Only then implement CuratedRangeHook and pass I-08."
+- **Strategies (P5):** "Implement IStrategy, the runner, Ledger and both strategies. Prove V-02 to V-04, U-08 and I-09."
+- **Metrics (P6):** "Export raw per-block records with vm.writeLine. Implement the bigint metrics with fixture tests (U-09). Label every estimate, and use REANCHORING when no reference CSV is given."
+- **CLI and reports (P7):** "Implement the benchmark and report commands, the schema, canonical hashing and the inline-SVG HTML report. Prove R-01."
+- **Final integration (P8):** "Do a clean-clone run following DEVELOPER_GUIDE word for word. Run the full benchmark and record P-01 to P-04. Fix blockers only, and update the README with real outputs."
