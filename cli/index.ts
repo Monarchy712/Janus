@@ -5,6 +5,8 @@ import { discoverPools } from "./commands/pool-discover.js";
 import { probeRpc, validatePool } from "./commands/pool-validate.js";
 import { ArchiveError, buildCheckpoints } from "./commands/checkpoints.js";
 import { buildTape } from "./commands/tape-build.js";
+import { runBenchmark, SchemaError } from "./commands/benchmark.js";
+import { renderReport } from "./commands/report.js";
 import { verifyTape } from "./commands/tape-verify.js";
 import { loadDotEnv, rpcUrlFromEnv, UsageError } from "./lib/env.js";
 import { writeJson } from "./lib/files.js";
@@ -12,7 +14,8 @@ import { errorMessage, log } from "./lib/log.js";
 import { newFetcherState } from "./lib/logs.js";
 import { makeRpc, type Hex } from "./lib/rpc.js";
 
-export const VERSION = "0.1.0";
+import { VERSION } from "./version.js";
+export { VERSION };
 
 /** Exit codes from docs/DEVELOPER_GUIDE.md. */
 export const ExitCode = {
@@ -162,6 +165,39 @@ export function buildProgram(): Command {
           }
           throw e;
         }
+      }),
+    );
+
+  program
+    .command("benchmark")
+    .description("Run every configured hook x strategy through forge and write reports/results.json + tearsheet.json")
+    .option("--config <path>", "config file", "janus.config.json")
+    .option("--skip-forge", "reuse existing raw exports (metrics + tearsheet only)", false)
+    .action((o: { config: string; skipForge: boolean }) =>
+      run(async () => {
+        try {
+          const { tearsheet } = runBenchmark(o.config, { skipForge: o.skipForge });
+          process.stdout.write(JSON.stringify({ canonicalTearsheetHash: tearsheet.hashes.canonicalTearsheetHash }) + "\n");
+          return ExitCode.OK;
+        } catch (e) {
+          if (e instanceof SchemaError) {
+            log("error", { message: errorMessage(e) });
+            return ExitCode.SCHEMA_INVALID;
+          }
+          throw e;
+        }
+      }),
+    );
+  program
+    .command("report")
+    .description("Render reports/index.html (static, inline SVG) from results.json and the raw exports")
+    .option("--input <path>", "results file", "reports/results.json")
+    .option("--output <path>", "HTML file", "reports/index.html")
+    .action((o: { input: string; output: string }) =>
+      run(async () => {
+        renderReport(o.input, o.output);
+        process.stdout.write(o.output + "\n");
+        return ExitCode.OK;
       }),
     );
 

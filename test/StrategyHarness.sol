@@ -20,10 +20,17 @@ abstract contract StrategyHarness is StrategyRunner {
     uint64 constant BAND_COOLDOWN = 300; // blocks (~5 min)
 
     bool internal useCurated;
+    // CuratedRangeHook parameters actually used (defaults = ADR-016; Benchmark overrides from JANUS_RUN_JSON)
+    uint24 internal crBase = CR_BASE;
+    uint24 internal crMin = CR_MIN;
+    uint24 internal crMax = CR_MAX;
+    uint256 internal crK = CR_K;
+    uint256 internal crAlpha = CR_ALPHA;
+    uint256 internal crRef = CR_REF;
     bool internal anchoredRun = true; // ADR-015: anchored is the default for benchmark runs
 
     function _hookArgs(TapeMeta memory m, address[] memory routers) internal view override returns (bytes memory) {
-        if (useCurated) return abi.encode(manager, address(this), CR_BASE, CR_MIN, CR_MAX, CR_K, CR_ALPHA, CR_REF, routers);
+        if (useCurated) return abi.encode(manager, address(this), crBase, crMin, crMax, crK, crAlpha, crRef, routers);
         return abi.encode(manager, m.key.fee, routers);
     }
 

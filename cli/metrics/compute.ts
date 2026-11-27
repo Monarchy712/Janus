@@ -1,0 +1,168 @@
+import { E18, type Rec } from "./raw.js";
+
+export type Label = "EXACT" | "ESTIMATED" | "REANCHORING";
+export interface Metric {
+  value: string; // decimal string (bigint) — token amounts in wei of the stated token
+  unit: string;
+  label: Label;
+}
+export type Metrics = Record<string, Metric>;
+
+const Q128 = 1n << 128n;
+const T1 = "token1 wei (UNI)";
+const m = (value: bigint, unit: string, label: Label): Metric => ({ value: value.toString(), unit, label });
+
+/** value of (x token0, y token1) at price p18, in token1 */
+export const val = (x: bigint, y: bigint, p18: bigint) => (x * p18) / E18 + y;
+
+/** ex-fee holdings: position + idle minus fees collected into idle */
+export const exFee0 = (r: Rec) => r.amt0 + r.idle0 - r.fees0Cum;
+export const exFee1 = (r: Rec) => r.amt1 + r.idle1 - r.fees1Cum;
+const feeCum0 = (r: Rec) => r.fees0Cum + r.unc0;
+const feeCum1 = (r: Rec) => r.fees1Cum + r.unc1;
+
+export interface SegmentOpts {
+  /** records with bn in [from, to] are the segment; the record just before is its starting state */
+  from: bigint;
+  to: bigint;
+  budget0: bigint;
+  budget1: bigint;
+  gasPriceWei: bigint;
+  isFullWindow: boolean;
+}
+
+/** First record at or after chain block `bn` (records are tape blocks). */
+function idxAtOrAfter(recs: Rec[], bn: bigint, lo: number): number {
+  let i = lo;
+  while (i < recs.length - 1 && (recs[i] as Rec).bn < bn) i++;
+  return i;
+}
+
+/**
+ * METRICS_SPEC metrics for one run over one segment. The starting state is the record before the segment (or,
+ * for the full window, the entry record at benchFrom, whose fees are zero). Prices are the historical tape price.
+ */
+export function computeSegment(recs: Rec[], o: SegmentOpts): Metrics {
+  const first = recs.findIndex((r) => r.bn >= o.from);
+  let last = -1;
+  for (let i = recs.length - 1; i >= 0; i--) if ((recs[i] as Rec).bn <= o.to) { last = i; break; }
+  if (first < 0 || last < first) throw new Error("empty segment");
+  const baseIdx = o.isFullWindow ? first : Math.max(0, first - 1);
+  const start = o.isFullWindow ? first + 1 : first; // records whose change is attributed to the segment
+  const base = recs[baseIdx] as Rec;
+  const end = recs[last] as Rec;
+  const pEnd = end.p18;
+
+  let fees = 0n; // fees earned, each block's increment valued at that block's price
+  let hedge = 0n; // Σ x_{k-1}(P_k − P_{k-1})
+  let inRange = 0n;
+  let missed0 = 0n;
+  let missed1 = 0n;
+  let swapGas = 0n;
+  let idleShareSum = 0n; // bps
+  const initialL = (recs[first] as Rec).posLiq;
+  for (let k = start; k <= last; k++) {
+    const r = recs[k] as Rec;
+    const prev = recs[k - 1] as Rec;
+    fees += val(feeCum0(r) - feeCum0(prev), feeCum1(r) - feeCum1(prev), r.p18);
+    hedge += (exFee0(prev) * (r.p18 - prev.p18)) / E18;
+    if (r.inRange) inRange++;
+    else {
+      const l = r.posLiq > 0n ? r.posLiq : initialL;
+      missed0 += ((r.fg0 - prev.fg0) * l) / Q128;
+      missed1 += ((r.fg1 - prev.fg1) * l) / Q128;
+    }
+    swapGas += r.hookGasSwaps;
+    const idleV = val(r.idle0, r.idle1, r.p18);
+    const totV = idleV + val(r.amt0, r.amt1, r.p18);
+    if (totV > 0n) idleShareSum += (idleV * 10_000n) / totV;
+  }
+  const n = BigInt(last - start + 1);
+  const wBase = val(exFee0(base), exFee1(base), base.p18);
+  const wEnd = val(exFee0(end), exFee1(end), end.p18);
+  const lvr = hedge - (wEnd - wBase);
+
+  // markouts: inventory change from trades in block k (no rebalance in k), valued h chain blocks later
+  const markouts: Record<string, bigint> = {};
+  for (const h of [1n, 10n, 60n]) {
+    let s = 0n;
+    let ptr = start;
+    for (let k = start; k <= last; k++) {
+      const r = recs[k] as Rec;
+      const prev = recs[k - 1] as Rec;
+      if (r.rebalances !== prev.rebalances || r.posLiq !== prev.posLiq) continue;
+      ptr = idxAtOrAfter(recs, r.bn + h, Math.max(ptr, k));
+      const later = recs[Math.min(ptr, last)] as Rec;
+      s += ((r.amt0 - prev.amt0) * later.p18) / E18 + (r.amt1 - prev.amt1);
+    }
+    markouts[`markout_${h}b`] = s;
+  }
+
+  const capital0 = o.isFullWindow ? o.budget0 : exFee0(base);
+  const capital1 = o.isFullWindow ? o.budget1 : exFee1(base);
+  const wealthEnd = val(end.amt0 + end.idle0 + end.unc0, end.amt1 + end.idle1 + end.unc1, pEnd);
+  const wealthStart = val(
+    o.isFullWindow ? o.budget0 : base.amt0 + base.idle0 + base.unc0,
+    o.isFullWindow ? o.budget1 : base.amt1 + base.idle1 + base.unc1,
+    pEnd,
+  );
+  const rebalGas = end.rebalanceGas - base.rebalanceGas;
+  const out: Metrics = {
+    lpFees0: m(feeCum0(end) - feeCum0(base), "token0 wei (HYPE)", "EXACT"),
+    lpFees1: m(feeCum1(end) - feeCum1(base), "token1 wei (UNI)", "EXACT"),
+    lpFeesValue: m(fees, T1, "REANCHORING"),
+    netLpPnl: m(wealthEnd - wealthStart, T1, "ESTIMATED"),
+    ilVsHodl: m(val(capital0, capital1, pEnd) - wEnd, T1, "ESTIMATED"),
+    lvrProxy: m(lvr, T1, "REANCHORING"),
+    hedgedLpPnl: m(fees - lvr, T1, "REANCHORING"),
+    timeInRangeBps: m((inRange * 10_000n) / n, "bps of tape blocks", "EXACT"),
+    missedFeesValue: m(val(missed0, missed1, pEnd), T1, "ESTIMATED"),
+    rebalances: m(end.rebalances - base.rebalances, "count", "EXACT"),
+    rebalanceGas: m(rebalGas, "gas (local EVM)", "EXACT"),
+    rebalanceCostWei: m(rebalGas * o.gasPriceWei, "wei of ETH at config gasPriceWei", "ESTIMATED"),
+    idleShareAvgBps: m(idleShareSum / n, "bps of strategy value", "ESTIMATED"),
+    idleEnd0: m(end.idle0, "token0 wei (HYPE)", "EXACT"),
+    idleEnd1: m(end.idle1, "token1 wei (UNI)", "EXACT"),
+    swapGas: m(swapGas, "gas (local EVM)", "EXACT"),
+    revertsPerBlock_e6: m(((end.reverts - base.reverts) * 1_000_000n) / n, "reverts per 1e6 tape blocks", "EXACT"),
+    blocks: m(n, "tape blocks", "EXACT"),
+  };
+  for (const [k, v] of Object.entries(markouts)) out[k] = m(v, T1, "ESTIMATED");
+  // diagnostics only — never added to LVR (no double counting)
+  let arbProfit = 0n;
+  let arbTrades = 0n;
+  for (let k = start; k <= last; k++) {
+    const r = recs[k] as Rec;
+    arbProfit += r.arbProfit;
+    if (r.arbA0 !== 0n || r.arbA1 !== 0n) arbTrades++;
+  }
+  out["diag_arbProfit"] = m(arbProfit, T1, "REANCHORING");
+  out["diag_arbTradeBlocks"] = m(arbTrades, "count", "EXACT");
+  return out;
+}
+
+export interface Headline {
+  candidate: string;
+  baseline: string;
+  segment: string;
+  deltaHedgedLpPnl: Metric;
+  decomposition: Record<string, Metric>;
+}
+
+/** Δ hedged LP PnL vs the FixedFeeHook run with the same strategy (ADR-003 #27). Gas is reported in gas units. */
+export function headline(cand: Metrics, base: Metrics, candidate: string, baseline: string, segment: string): Headline {
+  const d = (k: string) => BigInt((cand[k] as Metric).value) - BigInt((base[k] as Metric).value);
+  return {
+    candidate,
+    baseline,
+    segment,
+    deltaHedgedLpPnl: m(d("hedgedLpPnl"), T1, "REANCHORING"),
+    decomposition: {
+      dFees: m(d("lpFeesValue"), T1, "REANCHORING"),
+      dLvrProxy: m(d("lvrProxy"), T1, "REANCHORING"),
+      dGas: m(d("swapGas"), "gas (local EVM, relative to baseline)", "EXACT"),
+      dRebalanceCost: m(d("rebalanceGas"), "gas (local EVM)", "EXACT"),
+      dRevertRate: m(d("revertsPerBlock_e6"), "reverts per 1e6 tape blocks", "EXACT"),
+    },
+  };
+}

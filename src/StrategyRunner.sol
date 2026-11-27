@@ -310,8 +310,10 @@ abstract contract StrategyRunner is TapeReplay {
         s = string.concat(
             s, '","arbA0":"', vm.toString(blkArbA0), '","arbA1":"', vm.toString(blkArbA1), '","arbProfit":"',
             vm.toString(blkArbProfit), '","arbFeePips":"', vm.toString(blkArbFeePips), '","arbFeeAmount":"',
-            vm.toString(blkArbFeeAmount), '","histSqrtP":"', vm.toString(histSqrtP), '"}'
+            vm.toString(blkArbFeeAmount), '","histSqrtP":"', vm.toString(histSqrtP)
         );
+        (uint256 g0, uint256 g1) = manager.getFeeGrowthGlobals(poolId);
+        s = string.concat(s, '","fg0":"', vm.toString(g0), '","fg1":"', vm.toString(g1), '"}');
         _emitRaw(s);
     }
 }

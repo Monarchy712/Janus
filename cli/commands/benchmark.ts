@@ -1,0 +1,199 @@
+import { spawnSync } from "node:child_process";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { basename, join } from "node:path";
+import Ajv2020Module from "ajv/dist/2020.js";
+import { keccak256, stringToBytes, type Hex } from "viem";
+import { canonicalHash } from "../lib/canonical.js";
+import { log } from "../lib/log.js";
+import { computeSegment, headline, type Headline, type Metrics } from "../metrics/compute.js";
+import { readRaw } from "../metrics/raw.js";
+import { VERSION } from "../version.js";
+
+export interface RunCfg {
+  id: string;
+  hook: "FixedFeeHook" | "CuratedRangeHook";
+  hookArgs: Record<string, string>;
+  strategy: "StaticRange" | "BandRebalance";
+  strategyArgs: Record<string, string>;
+}
+export interface BenchCfg {
+  tape: string;
+  benchFrom: string;
+  withdrawalBlock: string;
+  anchored: boolean;
+  budgetBps: string;
+  gasPriceWei: string;
+  refPriceCsv: string | null;
+  runs: RunCfg[];
+}
+
+export class SchemaError extends Error {}
+
+// ajv ships CJS: under NodeNext the default import is the module object; the class is its `.default`
+type AjvCtor = new (o: { allErrors: boolean; strict: boolean }) => {
+  compile: (s: unknown) => ((d: unknown) => boolean) & { errors?: unknown };
+  errorsText: (e: unknown) => string;
+};
+const Ajv2020 = ((Ajv2020Module as unknown as { default?: AjvCtor }).default ?? (Ajv2020Module as unknown as AjvCtor)) as AjvCtor;
+
+const ARTIFACT: Record<string, string> = {
+  FixedFeeHook: "out/FixedFeeHook.sol/FixedFeeHook.json",
+  CuratedRangeHook: "out/CuratedRangeHook.sol/CuratedRangeHook.json",
+  StaticRange: "out/StaticRange.sol/StaticRange.json",
+  BandRebalance: "out/BandRebalance.sol/BandRebalance.json",
+};
+
+/** keccak256 of the artifact's compiler metadata (compiler, optimizer, evm, relative source hashes) — ADR-003 #30. */
+function metadataHash(name: string): Hex {
+  const p = ARTIFACT[name];
+  if (!p || !existsSync(p)) throw new Error(`artifact for ${name} missing; run forge build`);
+  return keccak256(stringToBytes((JSON.parse(readFileSync(p, "utf8")) as { rawMetadata: string }).rawMetadata));
+}
+
+function sh(cmd: string, args: string[]): string {
+  const r = spawnSync(cmd, args, { encoding: "utf8" });
+  if (r.status !== 0) throw new Error(`${cmd} ${args.join(" ")} failed: ${r.stderr}`);
+  return r.stdout.trim();
+}
+
+/** Env for forge: the parent env minus secrets (the RPC URL is never needed or passed). */
+function childEnv(extra: Record<string, string>): NodeJS.ProcessEnv {
+  const env: NodeJS.ProcessEnv = { ...process.env, ...extra };
+  delete env["RPC_UNICHAIN"];
+  return env;
+}
+
+/** Run one configured run through forge (explicit args, no shell). */
+export function runForge(cfg: BenchCfg, run: RunCfg): void {
+  const runJson = JSON.stringify({
+    id: run.id,
+    hook: run.hook,
+    hookArgs: run.hookArgs,
+    strategy: run.strategy,
+    strategyArgs: run.strategyArgs,
+    anchored: cfg.anchored,
+    budgetBps: cfg.budgetBps,
+    benchFrom: cfg.benchFrom,
+  });
+  const args = ["test", "--match-contract", "BenchmarkTest", "--match-test", "test_benchmark_run"];
+  log("benchmark.forge", { run: run.id, args });
+  const r = spawnSync("forge", args, { encoding: "utf8", env: childEnv({ JANUS_RUN_JSON: runJson }), maxBuffer: 64 << 20 });
+  if (r.status !== 0 || !/\[PASS\] test_benchmark_run/.test(r.stdout)) {
+    throw new Error(`forge run ${run.id} failed (exit ${r.status}):\n${r.stdout.slice(-2000)}\n${r.stderr.slice(-2000)}`);
+  }
+}
+
+const SEGMENTS = ["full", "preWithdrawal", "postWithdrawal"] as const;
+
+export function computeResults(cfg: BenchCfg) {
+  const tapeName = basename(cfg.tape);
+  const meta = JSON.parse(readFileSync(join(cfg.tape, "meta.json"), "utf8"));
+  const toBlock = BigInt(meta.toBlock);
+  const w = BigInt(cfg.withdrawalBlock);
+  const runs = cfg.runs.map((run) => {
+    const { header, recs } = readRaw(join("reports/raw", tapeName, `${run.id}.jsonl`));
+    const bind = JSON.parse(readFileSync(join("reports/raw", tapeName, `${run.id}.run.json`), "utf8"));
+    const bench = BigInt(header.benchFrom);
+    const base = { budget0: BigInt(header.budget0), budget1: BigInt(header.budget1), gasPriceWei: BigInt(cfg.gasPriceWei) };
+    const metrics: Record<(typeof SEGMENTS)[number], Metrics> = {
+      full: computeSegment(recs, { ...base, from: bench, to: toBlock, isFullWindow: true }),
+      preWithdrawal: computeSegment(recs, { ...base, from: bench, to: w - 1n, isFullWindow: true }),
+      postWithdrawal: computeSegment(recs, { ...base, from: w, to: toBlock, isFullWindow: false }),
+    };
+    return { run, header, bind, metrics };
+  });
+  const headlines: Headline[] = [];
+  for (const c of runs) {
+    if (c.run.hook === "FixedFeeHook") continue;
+    const b = runs.find((x) => x.run.hook === "FixedFeeHook" && x.run.strategy === c.run.strategy);
+    if (!b) throw new Error(`no FixedFeeHook baseline for strategy ${c.run.strategy}`);
+    for (const seg of SEGMENTS) headlines.push(headline(c.metrics[seg], b.metrics[seg], c.run.id, b.run.id, seg));
+  }
+  return { tapeName, meta, runs, headlines };
+}
+
+export function buildTearsheet(cfg: BenchCfg, res: ReturnType<typeof computeResults>) {
+  const cal = JSON.parse(readFileSync(join("reports/calibration", res.tapeName, "calibration.json"), "utf8"));
+  const mh = cal.modeHistogram as Record<string, string>;
+  const fidelity = {
+    exactIn: mh["EXACT_IN"], exactOut: mh["EXACT_OUT"], limit: mh["LIMIT"], zeroMove: mh["ZERO_MOVE"], ambiguous: "0",
+    fail: mh["FAIL"], checkpointMismatches: cal.checkpointMismatches, calibrationRawHash: cal.rawHash,
+  };
+  const configHash = canonicalHash(cfg);
+  const m = res.meta;
+  const ts = {
+    schema: "janus.tearsheet/0.1",
+    tool: {
+      version: VERSION,
+      gitCommit: sh("git", ["rev-parse", "HEAD"]),
+      forgeVersion: sh("forge", ["--version"]).split("\n")[0],
+      solc: "0.8.26",
+      v4CorePin: m.v4CorePin,
+      compilerSettings: { optimizer: true, optimizerRuns: "200", viaIr: false, evmVersion: "cancun" },
+    },
+    tape: {
+      chainId: m.chainId, poolManager: m.poolManager, poolId: m.poolId, fromBlock: m.fromBlock, toBlock: m.toBlock,
+      fromBlockHash: m.fromBlockHash, toBlockHash: m.toBlockHash, events: m.events, tapeHash: m.tapeHash,
+      refPrice: { source: "historical tape price (end-of-block sqrtPriceX96 of the last recorded Swap)", sha256: "n/a (no CSV, ADR-002)" },
+    },
+    runs: res.runs.map((r) => {
+      const flat: Record<string, unknown> = {};
+      for (const seg of SEGMENTS) for (const [k, v] of Object.entries(r.metrics[seg])) flat[`${seg}.${k}`] = v;
+      return {
+        id: r.run.id,
+        hook: {
+          name: r.run.hook, runtimeCodehash: r.bind.hookRuntimeCodehash, buildInfoHash: metadataHash(r.run.hook),
+          address: r.bind.hookAddress, permissions: "0x08C0", constructorArgs: { ...r.run.hookArgs, routers: "[background, strategy]" },
+        },
+        strategy: {
+          name: r.run.strategy, runtimeCodehash: r.bind.strategyRuntimeCodehash, buildInfoHash: metadataHash(r.run.strategy),
+          params: r.run.strategyArgs,
+        },
+        config: {
+          mode: cfg.anchored ? "TWIN anchored" : "TWIN orderFlowFixed-only", budget0: r.header.budget0, budget1: r.header.budget1,
+          budgetBps: cfg.budgetBps, gasPriceWei: cfg.gasPriceWei, benchFrom: r.header.benchFrom, withdrawalBlock: cfg.withdrawalBlock, configHash,
+        },
+        fidelity,
+        rawExportHash: r.bind.rawExportHash,
+        labels: r.header.labels,
+        metrics: flat,
+      };
+    }),
+    comparison: {
+      baselineRunId: "FixedFeeHook run with the same strategy (ADR-003 #27)",
+      headline: res.headlines.map((h) => ({ candidate: h.candidate, baseline: h.baseline, segment: h.segment, deltaHedgedLpPnl: h.deltaHedgedLpPnl })),
+      decomposition: res.headlines.map((h) => ({ candidate: h.candidate, segment: h.segment, ...h.decomposition })),
+    },
+    labels: {
+      counterfactual: true, backgroundLiquidityExogenous: true, referencePriceEndogenous: true, orderFlowFixed: true,
+      anchored: cfg.anchored, lvr: "REANCHORING (LVR proxy vs historical pool price, not true LVR)",
+    },
+    hashes: { canonicalTearsheetHash: "" as Hex },
+  };
+  ts.hashes.canonicalTearsheetHash = canonicalHash(ts);
+  validateTearsheet(ts);
+  return ts;
+}
+
+/** Ajv (draft 2020-12) against schemas/tearsheet-v0.1.json; throws SchemaError (exit code 5). */
+export function validateTearsheet(ts: unknown, schemaPath = "schemas/tearsheet-v0.1.json"): void {
+  const ajv = new Ajv2020({ allErrors: true, strict: false });
+  const validate = ajv.compile(JSON.parse(readFileSync(schemaPath, "utf8")));
+  if (!validate(ts)) throw new SchemaError(`tearsheet invalid: ${ajv.errorsText(validate.errors)}`);
+}
+
+export function runBenchmark(configPath: string, opts: { skipForge?: boolean } = {}) {
+  const cfg = JSON.parse(readFileSync(configPath, "utf8")) as BenchCfg;
+  if (!opts.skipForge) for (const run of cfg.runs) runForge(cfg, run);
+  const res = computeResults(cfg);
+  const results = {
+    schema: "janus.results/0.1",
+    config: cfg,
+    runs: res.runs.map((r) => ({ id: r.run.id, hook: r.run.hook, strategy: r.run.strategy, labels: r.header.labels, bindings: r.bind, metrics: r.metrics })),
+    headlines: res.headlines,
+  };
+  writeFileSync("reports/results.json", JSON.stringify(results, null, 2) + "\n");
+  const ts = buildTearsheet(cfg, res);
+  writeFileSync("reports/tearsheet.json", JSON.stringify(ts, null, 2) + "\n");
+  return { results, tearsheet: ts };
+}

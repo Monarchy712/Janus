@@ -1,0 +1,74 @@
+import { readFileSync } from "node:fs";
+
+/** Header line of a raw export (StrategyRunner._openRaw). */
+export interface RawHeader {
+  type: "header";
+  schema: string;
+  tape: string;
+  runId: string;
+  hook: string;
+  strategy: string;
+  benchFrom: string;
+  budgetBps: string;
+  budget0: string;
+  budget1: string;
+  bandLower: string;
+  bandUpper: string;
+  labels: { counterfactual: boolean; orderFlowFixed: boolean; anchored: boolean; backgroundLiquidityExogenous: boolean; referencePriceEndogenous: boolean };
+}
+
+/** One per-block record; every integer is a bigint. `p18` = historical price (token1 per token0) × 1e18. */
+export interface Rec {
+  bn: bigint;
+  sqrtP: bigint;
+  tick: bigint;
+  poolLiq: bigint;
+  posLiq: bigint;
+  amt0: bigint;
+  amt1: bigint;
+  idle0: bigint;
+  idle1: bigint;
+  fees0Cum: bigint;
+  fees1Cum: bigint;
+  unc0: bigint;
+  unc1: bigint;
+  inRange: boolean;
+  rebalances: bigint;
+  rebalanceGas: bigint;
+  hookGasSwaps: bigint;
+  reverts: bigint;
+  arbA0: bigint;
+  arbA1: bigint;
+  arbProfit: bigint;
+  histSqrtP: bigint;
+  fg0: bigint;
+  fg1: bigint;
+  p18: bigint;
+}
+
+export const E18 = 10n ** 18n;
+const Q192 = 1n << 192n;
+
+/** P (token1 per token0) × 1e18 from a sqrt price in Q64.96, rounded down. */
+export function priceE18(sqrtP: bigint): bigint {
+  return (sqrtP * sqrtP * E18) / Q192;
+}
+
+export function readRaw(path: string): { header: RawHeader; recs: Rec[] } {
+  const lines = readFileSync(path, "utf8").replace(/\n$/, "").split("\n");
+  const header = JSON.parse(lines[0] ?? "{}") as RawHeader;
+  if (header.type !== "header") throw new Error(`${path}: first line is not a header`);
+  const recs = lines.slice(1).map((l) => {
+    const o = JSON.parse(l) as Record<string, string | boolean>;
+    const b = (k: string) => BigInt(o[k] as string);
+    const histSqrtP = b("histSqrtP");
+    return {
+      bn: b("bn"), sqrtP: b("sqrtP"), tick: b("tick"), poolLiq: b("poolLiq"), posLiq: b("posLiq"), amt0: b("amt0"), amt1: b("amt1"),
+      idle0: b("idle0"), idle1: b("idle1"), fees0Cum: b("fees0Cum"), fees1Cum: b("fees1Cum"), unc0: b("feesUncollected0"),
+      unc1: b("feesUncollected1"), inRange: o["inRange"] === true, rebalances: b("rebalances"), rebalanceGas: b("rebalanceGas"),
+      hookGasSwaps: b("hookGasSwaps"), reverts: b("reverts"), arbA0: b("arbA0"), arbA1: b("arbA1"), arbProfit: b("arbProfit"),
+      histSqrtP, fg0: b("fg0"), fg1: b("fg1"), p18: priceE18(histSqrtP),
+    };
+  });
+  return { header, recs };
+}
