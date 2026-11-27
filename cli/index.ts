@@ -3,6 +3,7 @@ import { Command } from "commander";
 import { pathToFileURL } from "node:url";
 import { discoverPools } from "./commands/pool-discover.js";
 import { probeRpc, validatePool } from "./commands/pool-validate.js";
+import { ArchiveError, buildCheckpoints } from "./commands/checkpoints.js";
 import { buildTape } from "./commands/tape-build.js";
 import { verifyTape } from "./commands/tape-verify.js";
 import { loadDotEnv, rpcUrlFromEnv, UsageError } from "./lib/env.js";
@@ -138,6 +139,29 @@ export function buildProgram(): Command {
         const r = await verifyTape(o.tape, o.rpc ? makeRpc(rpcUrlFromEnv()) : undefined);
         process.stdout.write(JSON.stringify(r, null, 2) + "\n");
         return r.ok ? ExitCode.OK : ExitCode.VALIDATION_FAILED;
+      }),
+    );
+
+  program
+    .command("checkpoints")
+    .description("Checkpoints")
+    .command("build")
+    .description("Read StateView at every N tape events plus the last block (archive eth_call via Multicall3)")
+    .requiredOption("--tape <dir>", "tape directory")
+    .option("--every <n>", "events between checkpoints", "500")
+    .action((o: { tape: string; every: string }) =>
+      run(async () => {
+        try {
+          const r = await buildCheckpoints(makeRpc(rpcUrlFromEnv()), o.tape, Number(o.every));
+          process.stdout.write(JSON.stringify(r, null, 2) + "\n");
+          return ExitCode.OK;
+        } catch (e) {
+          if (e instanceof ArchiveError) {
+            log("error", { message: "RPC lacks archive state", detail: errorMessage(e) });
+            return ExitCode.RPC_CAPABILITY;
+          }
+          throw e;
+        }
       }),
     );
 
