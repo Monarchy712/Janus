@@ -1,0 +1,65 @@
+{
+  "chainId": 130,
+  "chainIdOk": true,
+  "latestBlock": "65030380",
+  "finalizedBlock": "64987180",
+  "finalizedSource": "latest-43200",
+  "largestPoolFilteredGetLogsRange": "10",
+  "attempts": [
+    {
+      "size": "64987181",
+      "ok": false,
+      "reason": "JSON is not a valid request object. | Under the Free tier plan, you can make eth_getLogs requests with up to a 10 block range. Based on your parameters, this block range should work: [0x0, 0x9]. Upgra"
+    },
+    {
+      "size": "10000000",
+      "ok": false,
+      "reason": "JSON is not a valid request object. | Under the Free tier plan, you can make eth_getLogs requests with up to a 10 block range. Based on your parameters, this block range should work: [0x34709ad, 0x347"
+    },
+    {
+      "size": "1000000",
+      "ok": false,
+      "reason": "JSON is not a valid request object. | Under the Free tier plan, you can make eth_getLogs requests with up to a 10 block range. Based on your parameters, this block range should work: [0x3d05ded, 0x3d0"
+    },
+    {
+      "size": "100000",
+      "ok": false,
+      "reason": "JSON is not a valid request object. | Under the Free tier plan, you can make eth_getLogs requests with up to a 10 block range. Based on your parameters, this block range should work: [0x3de198d, 0x3de"
+    },
+    {
+      "size": "10000",
+      "ok": false,
+      "reason": "JSON is not a valid request object. | Under the Free tier plan, you can make eth_getLogs requests with up to a 10 block range. Based on your parameters, this block range should work: [0x3df791d, 0x3df"
+    },
+    {
+      "size": "5000",
+      "ok": false,
+      "reason": "JSON is not a valid request object. | Under the Free tier plan, you can make eth_getLogs requests with up to a 10 block range. Based on your parameters, this block range should work: [0x3df8ca5, 0x3df"
+    },
+    {
+      "size": "2000",
+      "ok": false,
+      "reason": "JSON is not a valid request object. | Under the Free tier plan, you can make eth_getLogs requests with up to a 10 block range. Based on your parameters, this block range should work: [0x3df985d, 0x3df"
+    },
+    {
+      "size": "1000",
+      "ok": false,
+      "reason": "JSON is not a valid request object. | Under the Free tier plan, you can make eth_getLogs requests with up to a 10 block range. Based on your parameters, this block range should work: [0x3df9c45, 0x3df"
+    },
+    {
+      "size": "500",
+      "ok": false,
+      "reason": "JSON is not a valid request object. | Under the Free tier plan, you can make eth_getLogs requests with up to a 10 block range. Based on your parameters, this block range should work: [0x3df9e39, 0x3df"
+    },
+    {
+      "size": "100",
+      "ok": false,
+      "reason": "JSON is not a valid request object. | Under the Free tier plan, you can make eth_getLogs requests with up to a 10 block range. Based on your parameters, this block range should work: [0x3df9fc9, 0x3df"
+    },
+    {
+      "size": "10",
+      "ok": true,
+      "logs": 0
+    }
+  ]
+}

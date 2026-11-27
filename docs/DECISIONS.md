@@ -110,3 +110,11 @@ Format (from docs/IMPLEMENTATION_PLAN.md): `## ADR-NNN Title — Date — Status
   5. Swap counting during validation stops at 30,001 and reports ">30,000".
 - **Evidence (file@commit):** `forge test` → `9 tests passed, 0 failed, 0 skipped` (MockTokenTest 8, SmokeTest 1).
 - **Consequences:** No AGPL code is compiled into Janus tests. Items 4–5 are implemented in P1-T1 (`cli/lib/logs.ts`, `cli/commands/pool-validate.ts`).
+
+## ADR-006 Finality fallback when the RPC rejects the `finalized` tag
+- **Date:** 2026-11-27
+- **Status:** Proposed (needs user review)
+- **Context:** TAPE_FORMAT requires `toBlock` at or before the `finalized` block. The configured RPC answers `eth_getBlockByNumber("finalized")` and `("safe")` with `-32001 Unable to complete request at this time` (HTTP 503), while `latest` works (probe 2026-11-27: latest 65,030,380).
+- **Decision:** `cli/lib/finality.ts` tries the `finalized` tag first; if that fails it uses `latest − 43,200` (12 h of 1-second Unichain blocks, the OP-stack sequencing-window bound) and records `finalizedSource: "latest-43200"` in every output that uses it. Tape builds also re-check every block hash against the RPC (TAPE_FORMAT integrity checks).
+- **Evidence (file@commit):** `reports/rpc-probe.json` (`"finalizedSource": "latest-43200"`); `cli/test/pool-validate.test.ts` "finalizedBlock fallback (ADR-006)".
+- **Consequences:** The tape ends ~12 h behind the head. If a paid RPC serves `finalized`, it is used automatically.

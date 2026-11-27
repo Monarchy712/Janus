@@ -12,11 +12,11 @@ Schedule and cuts per ADR-002; see docs/DECISIONS.md.
 ## Phase 0 follow-ups (ADR-004) — Nov 27
 - [x] ADR-004.1 MIT MockToken replaces solmate MockERC20 — owner: Claude — started: 2026-11-27 — done: 2026-11-27 — evidence: `forge test` → MockTokenTest `8 passed; 0 failed`, SmokeTest `[PASS] test_smoke_initialize_addLiquidity_swap()`; `9 tests passed, 0 failed, 0 skipped`
 - [ ] ADR-004.2 LiquidityAmounts own MIT implementation — deferred to P5
-- [ ] ADR-004.4 Adaptive log fetcher (full range, halve to 1 block, reuse largest good size) — owner: Claude — in P1-T1
-- [ ] ADR-004.5 Swap count capped at 30,001 (">30,000") — owner: Claude — in P1-T1
+- [x] ADR-004.4 Adaptive log fetcher (full range, halve to 1 block, reuse largest good size) — owner: Claude — started: 2026-11-27 — done: 2026-11-27 — evidence: `npm test` → cli/test/logs.test.ts 6 tests pass (full-range first, halving to 1 block, known-good reuse, cap, 429 backoff); `Tests 18 passed (18)`
+- [x] ADR-004.5 Swap count capped at 30,001 (">30,000") — owner: Claude — started: 2026-11-27 — done: 2026-11-27 — evidence: `npm test` → pool-validate.test.ts "reports '>30000' and stops counting at the cap" passes
 
 ## P1 Pool selection and tape — Nov 27 (T1), Nov 28 (T2/T3)
-- [ ] P1-T1 Pool validation and RPC probe — owner: — started: — done: — evidence:
+- [ ] P1-T1 Pool validation and RPC probe — owner: Claude — started: 2026-11-27 — done: — evidence: code + mock-transport tests pass (`npm test` → `Tests 18 passed (18)`; `forge test --match-contract PoolIdTest` → `[PASS] test_toId_matchesTypeScript()`, U-02). `npm run janus -- rpc probe` → chainId 130, latest 65030380, `finalized` tag unsupported (ADR-006), archive eth_call OK at block 30,000,000, **largest pool-filtered eth_getLogs range = 10 blocks (Alchemy Free tier) → STOP condition**. Pool validation not yet run on-chain.
 - [ ] P1-T2 Tape builder — owner: — started: — done: — evidence:
 - [ ] P1-T3 Checkpoints — owner: — started: — done: — evidence:
 
