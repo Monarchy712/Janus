@@ -12,4 +12,4 @@ dist/
 .env
 .env.*
 !.env.example
-reports/calibration/naive-tapes_fixture.jsonl
+reports/calibration/fixture/

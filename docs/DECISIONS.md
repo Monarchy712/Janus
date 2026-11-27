@@ -189,3 +189,18 @@ Format (from docs/IMPLEMENTATION_PLAN.md): `## ADR-NNN Title — Date — Status
   - Tests I-03, I-06, D-01 green; the classifier's synthetic tests (P3-T1) cover LIMIT and ZERO_MOVE, which this tape does not exercise.
 - **Evidence (file@commit):** the files above at the commit that adds this ADR.
 - **Consequences:** Continue with P4-T1. The MVP-C / prefix fallback (ADR-002) is not needed. The real tape exercises only EXACT_IN/EXACT_OUT; LIMIT/ZERO_MOVE, DONATE and PFEE are covered only synthetically.
+
+## ADR-010 FixedFeeHook twin: dynamic-fee semantics and the stored LP fee
+- **Date:** 2026-11-27
+- **Status:** Accepted
+- **Context:** P4-T1 requires proving how a dynamic-fee PoolKey behaves before building the FixedFeeHook twin (Finding 16, HOOK_SPEC "Twin pool key", D-02 "only PoolId, hook address and gas may differ").
+- **Decision / findings** (`test/unit/DynamicFee.t.sol`, probe hook with only BEFORE_SWAP at flag address 0x0080; all `[PASS]`):
+  - `getInitialLPFee(0x800000) = 0`: a dynamic pool's `slot0.lpFee` is 0 after `initialize` (`LPFeeLibrary.sol:51-56`, `PoolManager.sol:127`).
+  - beforeSwap returning `2500 | 0x400000`: the Swap event `fee` is **2500** (flag stripped) and `slot0.lpFee` stays **0** — the override is per swap and never stored.
+  - Without the override flag the returned value is ignored and the stored fee (0) is charged; on a static-fee pool the hook's fee word is not parsed (`Hooks.sol:262`) and the static fee (3000) is charged; an override > 1,000,000 reverts.
+  - With protocol fee 200 pips (zeroForOne) and override 2500 the event carries the combined fee **2700** (`Pool.sol:307`, `ProtocolFeeLibrary.sol:38-46`).
+  - Consequence: in a FixedFeeHook twin every Swap event, fee growth and position fee is identical to the hookless pool, but the stored `slot0.lpFee` is 0 instead of the historical static fee. TWIN checkpoint comparison therefore expects `lpFee == 0` exactly (no field is skipped). This is a storage-only difference in addition to PoolId, hook address and gas.
+  - The twin's routers are deployed first and passed into the hook constructor (ADR-003 #22); the hook is placed with `deployCodeTo` at `0x08C0 ^ (0x4444 << 144)`; the twin key is (currency0, currency1, 0x800000, tickSpacing, hook).
+  - Parallel test suites: `TwinTest` calibrates in-process (no report files) before the twin run, and calibration rewrites `swaps.jsonl` only when its content changes, so suites running concurrently never read a truncated file.
+- **Evidence (file@commit):** `test/unit/DynamicFee.t.sol`, `test/unit/FixedFeeHook.t.sol`, `test/Twin.t.sol`, `test/unit/SelfReplay.t.sol` (`test_I07_D02_*`).
+- **Consequences:** D-02 holds with the documented `slot0.lpFee` difference. The headline comparison (METRICS_SPEC) is unaffected: it uses swap outputs, fee growth and gas, not the stored LP fee.

@@ -8,6 +8,7 @@ import {IPoolManager} from "v4-core/src/interfaces/IPoolManager.sol";
 import {PoolKey} from "v4-core/src/types/PoolKey.sol";
 import {PoolId, PoolIdLibrary} from "v4-core/src/types/PoolId.sol";
 import {Currency} from "v4-core/src/types/Currency.sol";
+import {IHooks} from "v4-core/src/interfaces/IHooks.sol";
 import {BalanceDelta} from "v4-core/src/types/BalanceDelta.sol";
 import {TickMath} from "v4-core/src/libraries/TickMath.sol";
 import {StateLibrary} from "v4-core/src/libraries/StateLibrary.sol";
@@ -143,6 +144,20 @@ abstract contract TapeReplay is Test, TapeReader {
     CpRec[] internal cpRecs;
     Trial[4] internal lastFailTrials; // EXACT_IN, EXACT_OUT, LIMIT, ZERO_MOVE trials of the last FAIL
     uint8[] internal swapModes; // per swap, in order
+    // classifier results, in swap order (TWIN input when replaying from memory)
+    uint256[] internal calIndex;
+    int256[] internal calAmt;
+    uint160[] internal calLimit;
+    bool[] internal calZf;
+    // TWIN mode (P4-T1)
+    bool internal twin;
+    bool internal twinFromMemory;
+    address internal hookAddr;
+    string internal twinSwapsSource; // reports/calibration/<tape>/swaps.jsonl
+    uint256 internal twinCursor;
+    bytes32 internal histPoolId;
+    bool internal noReports; // in-process passes (e.g. TwinTest's reference calibration) write no files
+    string internal swapsFinalPath; // swaps.jsonl is replaced only when its content changes
 
     // ------------------------------------------------------------------ setup
 
@@ -161,6 +176,11 @@ abstract contract TapeReplay is Test, TapeReader {
         chunkCount = m.chunkCount;
         chunkSize = m.chunkSize;
         _setUpWorldWith(m);
+        _loadCheckpointIndex(dir);
+    }
+
+    function _loadCheckpointIndex(string memory dir) internal {
+        delete cpBlocks;
         string memory idx = string.concat(dir, "/checkpoints/index.bin");
         if (vm.exists(idx)) {
             uint64[] memory b = abi.decode(vm.readFileBinary(idx), (uint64[]));
@@ -187,6 +207,14 @@ abstract contract TapeReplay is Test, TapeReader {
 
     /// @notice Fresh world for a second run (Calibrate determinism test, ADR-003 #21).
     function _resetWorld() internal {
+        _clearRun();
+        TapeMeta memory m = _loadMeta(tapeDir);
+        // tokens at the original addresses are reused; their balances do not affect pool state
+        _setUpWorldWith(m);
+    }
+
+    /// @notice Per-run state; calibration results (cal*) are kept for TWIN.
+    function _clearRun() internal {
         delete stats;
         delete lastEvent;
         delete failRecs;
@@ -195,9 +223,7 @@ abstract contract TapeReplay is Test, TapeReader {
         cpNext = 0;
         curBlock = 0;
         failLinesWritten = 0;
-        TapeMeta memory m = _loadMeta(tapeDir);
-        // tokens at the original addresses are reused; their balances do not affect pool state
-        _setUpWorldWith(m);
+        twinCursor = 0;
     }
 
     // ------------------------------------------------------------------ data sources (overridable in tests)
@@ -214,8 +240,10 @@ abstract contract TapeReplay is Test, TapeReader {
     // ------------------------------------------------------------------ main loop
 
     function _replayAll(Mode m) internal returns (Stats memory) {
-        require(m == Mode.CALIBRATE, "TWIN mode is Phase 4");
+        require(m == Mode.CALIBRATE || twin, "TWIN needs _setUpTwin");
         mode = m;
+        twinCursor = 0;
+        if (m == Mode.TWIN && !twinFromMemory) vm.closeFile(twinSwapsSource); // restart the line reader
         _openFails();
         for (uint256 i; i < chunkCount && !stats.halted; ++i) this.replayChunk(i);
         _finish();
@@ -231,7 +259,8 @@ abstract contract TapeReplay is Test, TapeReader {
 
     /// @notice Replay events held in memory (tests).
     function _replayEvents(TapeEvent[] memory evs) internal returns (Stats memory) {
-        mode = Mode.CALIBRATE;
+        mode = twin ? Mode.TWIN : Mode.CALIBRATE;
+        twinCursor = 0;
         _openFails();
         for (uint256 j; j < evs.length && !stats.halted; ++j) _step(evs[j], j);
         _finish();
@@ -242,6 +271,14 @@ abstract contract TapeReplay is Test, TapeReader {
         // after a halt the state is not the historical one: later checkpoints are not compared
         if (!stats.halted) _checkpointsUpTo(type(uint64).max);
         if (bytes(failsPath).length != 0) vm.writeLine(failsPath, _summaryJson());
+        if (bytes(swapsPath).length != 0 && vm.exists(swapsPath)) {
+            // replace swaps.jsonl only if it changed, so a deterministic re-run never truncates it under a reader
+            string memory fresh = vm.readFile(swapsPath);
+            if (!vm.exists(swapsFinalPath) || keccak256(bytes(vm.readFile(swapsFinalPath))) != keccak256(bytes(fresh))) {
+                vm.writeFile(swapsFinalPath, fresh);
+            }
+            vm.removeFile(swapsPath);
+        }
     }
 
     function _step(TapeEvent memory e, uint256 index) internal {
@@ -256,7 +293,9 @@ abstract contract TapeReplay is Test, TapeReader {
         uint8 code = MATCH;
         if (e.kind == TapeKind.INIT) code = _init(e);
         else if (e.kind == TapeKind.MODIFY) code = _modify(e, index);
-        else if (e.kind == TapeKind.SWAP) code = naive ? _swapNaive(e, index) : _swapClassify(e, index);
+        else if (e.kind == TapeKind.SWAP) {
+            code = naive ? _swapNaive(e, index) : mode == Mode.TWIN ? _swapTwin(e, index) : _swapClassify(e, index);
+        }
         else if (e.kind == TapeKind.DONATE) code = _donate(e, index);
         else code = _pfee(e, index);
         if (manager.getNonzeroDeltaCount() != 0) stats.settleViolations++;
@@ -278,8 +317,8 @@ abstract contract TapeReplay is Test, TapeReader {
     // ------------------------------------------------------------------ per-event handlers
 
     function _init(TapeEvent memory e) internal returns (uint8) {
-        // initialize does not need unlock (ADR-003 #14)
-        if (e.fee != key.fee) {
+        // initialize does not need unlock (ADR-003 #14); a twin key's fee is the dynamic flag
+        if (!twin && e.fee != key.fee) {
             stats.initFail++;
             return F_FEE;
         }
@@ -358,6 +397,84 @@ abstract contract TapeReplay is Test, TapeReader {
         }
         _countSwap(code);
         if (code != MATCH) _noteFail(index, e, "SWAP", code, "");
+    }
+
+    // ------------------------------------------------------------------ TWIN mode (P4-T1)
+
+    /// @notice Hook flag bits (HOOK_SPEC mask 0x08C0). Override for other hooks.
+    function _hookFlags() internal pure virtual returns (uint160) {
+        return 0x08C0;
+    }
+
+    /// @notice Constructor args, built AFTER the routers exist (ADR-003 #22). Default: FixedFeeHook at the historical fee.
+    function _hookArgs(TapeMeta memory m, address[] memory routers) internal view virtual returns (bytes memory) {
+        return abi.encode(manager, m.key.fee, routers);
+    }
+
+    function _setUpTwin(string memory dir, string memory hookArtifact) internal {
+        tapeDir = dir;
+        TapeMeta memory m = _loadMeta(dir);
+        chunkCount = m.chunkCount;
+        chunkSize = m.chunkSize;
+        _loadCheckpointIndex(dir);
+        twinSwapsSource = string.concat("reports/calibration/", _tapeName(), "/swaps.jsonl");
+        require(vm.exists(twinSwapsSource), "run calibration first: swaps.jsonl missing");
+        _setUpTwinWith(m, hookArtifact);
+    }
+
+    /// @notice Fresh world, routers first, then the hook at its flag address, then the dynamic-fee twin key.
+    function _setUpTwinWith(TapeMeta memory m, string memory hookArtifact) internal {
+        _clearRun();
+        _setUpWorldWith(m);
+        histPoolId = m.poolId;
+        address[] memory routers = new address[](1);
+        routers[0] = address(bg);
+        hookAddr = address(_hookFlags() ^ (uint160(0x4444) << 144));
+        deployCodeTo(hookArtifact, _hookArgs(m, routers), hookAddr);
+        vm.label(hookAddr, "Hook");
+        // HOOK_SPEC "Twin pool key": same currencies and tick spacing, fee = DYNAMIC_FEE_FLAG, hooks = hook
+        key = PoolKey({
+            currency0: m.key.currency0,
+            currency1: m.key.currency1,
+            fee: 0x800000,
+            tickSpacing: m.key.tickSpacing,
+            hooks: IHooks(hookAddr)
+        });
+        poolId = key.toId();
+        twin = true;
+    }
+
+    /// @notice Swap parameters chosen by calibration, in swap order (ADR-003 #20).
+    function _twinParams(uint256 index) internal returns (bool zf, int256 amt, uint160 limit) {
+        uint256 k = twinCursor++;
+        if (twinFromMemory) {
+            require(calIndex[k] == index, "twin: calibration index mismatch");
+            return (calZf[k], calAmt[k], calLimit[k]);
+        }
+        string memory line = vm.readLine(twinSwapsSource);
+        require(vm.parseJsonUint(line, ".index") == index, "twin: swaps.jsonl index mismatch");
+        zf = vm.parseJsonBool(line, ".zeroForOne");
+        amt = vm.parseJsonInt(line, ".amountSpecified");
+        limit = uint160(vm.parseJsonUint(line, ".sqrtPriceLimitX96"));
+    }
+
+    /// @notice Replay a calibrated swap on the twin pool and compare its Swap log with history (no halting).
+    function _swapTwin(TapeEvent memory e, uint256 index) internal returns (uint8 code) {
+        stats.swaps++;
+        (bool zf, int256 amt, uint160 limit) = _twinParams(index);
+        ReplayRouter.Call memory c = _call(ReplayRouter.Op.SWAP);
+        c.sp = IPoolManager.SwapParams(zf, amt, limit);
+        vm.recordLogs();
+        try bg.exec(c) {
+            code = _compareSwapLog(e);
+        } catch (bytes memory err) {
+            vm.getRecordedLogs();
+            code = F_REVERT;
+            _noteFail(index, e, "TWIN_SWAP", F_REVERT, err);
+        }
+        _countSwap(code);
+        swapModes.push(code == MATCH ? M_EXACT_IN : M_FAIL); // per-swap outcome only
+        if (code != MATCH) failRecs.push(FailRec(index, e.blockNumber, R_NO_MATCH, code));
     }
 
     // ------------------------------------------------------------------ Phase 3 classifier
@@ -465,6 +582,10 @@ abstract contract TapeReplay is Test, TapeReader {
         stats.modeCount[cls]++;
         stats.swapMatch++;
         swapModes.push(cls);
+        calIndex.push(index);
+        calAmt.push(win.amountSpecified);
+        calLimit.push(win.limit);
+        calZf.push(zf);
         if (bytes(swapsPath).length != 0) {
             vm.writeLine(
                 swapsPath,
@@ -610,7 +731,7 @@ abstract contract TapeReplay is Test, TapeReader {
         if (p != cp.sqrtPriceX96) bad++;
         if (t != cp.tick) bad++;
         if (pf != cp.protocolFee) bad++;
-        if (lp != cp.lpFee) bad++;
+        if (lp != (twin ? 0 : cp.lpFee)) bad++; // twin: DynamicFeeTest proves slot0.lpFee stays 0
         if (manager.getLiquidity(poolId) != cp.liquidity) bad++;
         (uint256 g0, uint256 g1) = manager.getFeeGrowthGlobals(poolId);
         if (g0 != cp.feeGrowthGlobal0X128) bad++;
@@ -651,13 +772,18 @@ abstract contract TapeReplay is Test, TapeReader {
 
     /// @notice reports/calibration/<tape>/{swaps.jsonl, fails.jsonl, checkpoints.jsonl}; naive runs use a "naive-" prefix.
     function _openFails() internal {
+        failsPath = "";
+        cpPath = "";
+        swapsPath = "";
         if (bytes(tapeDir).length == 0) return;
         outDir = string.concat("reports/calibration/", _tapeName());
+        if (noReports) return;
         vm.createDir(outDir, true);
-        string memory pre = naive ? "naive-" : "";
+        string memory pre = naive ? "naive-" : twin ? "twin-" : "";
         failsPath = string.concat(outDir, "/", pre, "fails.jsonl");
         cpPath = string.concat(outDir, "/", pre, "checkpoints.jsonl");
-        swapsPath = naive ? "" : string.concat(outDir, "/swaps.jsonl");
+        swapsFinalPath = naive || twin ? "" : string.concat(outDir, "/swaps.jsonl");
+        swapsPath = naive || twin ? "" : string.concat(outDir, "/swaps.jsonl.tmp");
         if (vm.exists(failsPath)) vm.removeFile(failsPath);
         if (vm.exists(cpPath)) vm.removeFile(cpPath);
         if (bytes(swapsPath).length != 0 && vm.exists(swapsPath)) vm.removeFile(swapsPath);
@@ -681,7 +807,7 @@ abstract contract TapeReplay is Test, TapeReader {
 
     function _summaryJson() internal view returns (string memory s) {
         s = string.concat(
-            '{"type":"SUMMARY","mode":"', naive ? "naive" : "classifier", '","events":"', vm.toString(stats.events), '","swaps":"', vm.toString(stats.swaps),
+            '{"type":"SUMMARY","mode":"', naive ? "naive" : twin ? "twin" : "classifier", '","events":"', vm.toString(stats.events), '","swaps":"', vm.toString(stats.swaps),
             '","swapMatch":"', vm.toString(stats.swapMatch), '","swapFail":"', vm.toString(stats.fail),
             '","firstFailEventIndex":"', vm.toString(stats.firstFailIndex == 0 ? 0 : stats.firstFailIndex - 1)
         );

@@ -33,7 +33,7 @@ Schedule and cuts per ADR-002; see docs/DECISIONS.md.
 - [ ] ~~P3-T3 Trace validation (optional)~~ — CUT (ADR-002)
 
 ## P4 Hooks — Nov 30
-- [ ] P4-T1 FixedFeeHook — owner: — started: — done: — evidence:
+- [x] P4-T1 FixedFeeHook — owner: Claude — started: 2026-11-27 — done: 2026-11-27 — evidence: `forge test --match-contract DynamicFeeTest` → 6 passed (getInitialLPFee = 0; override 2500|0x400000 → event fee 2500, slot0.lpFee stays 0; no flag → 0; static pool ignores override; with protocol fee → 2700; invalid override reverts) (ADR-010); `forge test --match-contract FixedFeeHookTest` → 5 passed (U-07: deploys only at 0x08C0; 0x0880 and 0x08C1 revert HookAddressNotValid; allowlist gating → WrappedError(…NotAllowed…HookCallFailed)); `forge test --match-contract TwinTest -vv` → `[PASS] test_I07_D02_fixedFeeTwin_reproducesHookless()`: 7,478/7,478 swaps identical, 15/15 checkpoints match, twin rawHash = hookless rawHash 0x2191f069…a311, PoolId 0x014b417a… ≠ 0x91891dfd…, hook 0x4444…08c0 (I-07, D-02); synthetic twins across all classifier modes and with a protocol fee pass; full suite `forge test` → `44 tests passed, 0 failed` (run twice)
 - [ ] P4-T2 CuratedRangeHook — owner: — started: — done: — evidence:
 
 ## P5 Strategies — Nov 30 (T1 + StaticRange), Dec 1 (BandRebalance)

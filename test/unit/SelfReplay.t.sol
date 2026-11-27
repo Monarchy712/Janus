@@ -372,4 +372,44 @@ contract SelfReplayTest is TapeReplay {
         assertEq(failRecs[0].firstDiff, F_FEE);
         assertEq(failRecs[0].index, 4);
     }
+
+    // ---------------------------------------------------------------- P4-T1 FixedFeeHook twin (I-07 / D-02)
+
+    function _calibrateThenTwin() internal returns (Stats memory cal, Stats memory tw, bytes32 calPoolId) {
+        Checkpoint memory cp = _referenceCheckpoint();
+        cps.push(abi.encode(cp));
+        cpBlocks.push(cp.blockNumber);
+        _setUpWorldWith(_meta());
+        cal = _replayEvents(tape);
+        calPoolId = PoolId.unwrap(poolId);
+        twinFromMemory = true;
+        _setUpTwinWith(_meta(), "FixedFeeHook.sol:FixedFeeHook");
+        tw = _replayEvents(tape);
+    }
+
+    /// I-07 + D-02 across every classifier mode: the FixedFeeHook twin reproduces the hookless replay exactly.
+    function test_I07_D02_fixedFeeTwin_allModes() public {
+        _buildModes();
+        (Stats memory cal, Stats memory tw, bytes32 calPoolId) = _calibrateThenTwin();
+        assertEq(cal.fail, 0);
+        assertEq(tw.swaps, 7);
+        assertEq(tw.swapMatch, 7, "every Swap event identical: amounts, sqrtPriceX96, liquidity, tick, fee");
+        assertEq(tw.checkpointFieldMismatches, 0, "fee growth, ticks, bitmap, position fees identical");
+        assertEq(tw.rawHash, cal.rawHash, "per-event state hash identical");
+        assertTrue(PoolId.unwrap(poolId) != calPoolId, "PoolId differs");
+        assertEq(address(key.hooks), hookAddr, "hook address differs");
+        assertEq(key.fee, 0x800000);
+    }
+
+    /// Same with a protocol fee set mid-tape (combined fee in the Swap event) and a donate.
+    function test_I07_D02_fixedFeeTwin_withProtocolFee() public {
+        _buildReference();
+        (Stats memory cal, Stats memory tw,) = _calibrateThenTwin();
+        assertEq(cal.fail, 0);
+        assertEq(tw.pfee, 1);
+        assertEq(tw.donate, 1);
+        assertEq(tw.swapMatch, tw.swaps);
+        assertEq(tw.checkpointFieldMismatches, 0);
+        assertEq(tw.rawHash, cal.rawHash);
+    }
 }
