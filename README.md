@@ -25,7 +25,7 @@ ADR-005).
 | Determinism | two calibration runs → raw hash `0x2191f069…a311` both times | `test/Calibrate.t.sol` |
 | FixedFeeHook twin | a dynamic-fee twin with a hook charging the historical fee reproduces the hookless replay exactly: 7,478 / 7,478 swaps, 15 / 15 checkpoints, same raw hash; only PoolId, hook address, gas and the stored `slot0.lpFee` differ | `test/Twin.t.sol`, ADR-010 |
 | Arbitrage accounting | for every arbitrage trade, LPs' ex-fee loss = arbitrageur's net profit + fees paid, within stated rounding (max 3 wei per token over 3,224 arbitrage blocks, 0 violations) | ADR-019 |
-| Reproducible report (R-01, E-01) | two full benchmark runs give the same canonical tearsheet hash, and so does a fresh clone with only the needed submodules, no RPC and no `.env`: **`0xc7706c0c…94c8`**. The hash binds code content, not the git commit, so docs-only commits do not change it | `reports/tearsheet.json`, ADR-018, ADR-021–023 |
+| Reproducible report (R-01, E-01) | two full benchmark runs give the same canonical tearsheet hash, and so does a fresh clone with only the needed submodules, no RPC and no `.env`: **`0xfeebe6ff…92e6`**. The hash binds code content, not the git commit, so docs-only commits do not change it | `reports/tearsheet.json`, ADR-018, ADR-021–023 |
 | Tests | `forge test --no-match-contract Benchmark` → 81 passed (82 including the CLI-driven `BenchmarkTest`); `npm test` → 67 passed | CI |
 
 ## Quickstart (from a clean clone, no RPC needed)
@@ -50,7 +50,7 @@ npm run janus -- report
 ```
 
 After the submodules, `forge build` takes about 20 s, the Foundry tests about 15 s and the benchmark about 25 s.
-Then open `reports/index.html` in a browser. `benchmark` prints the canonical tearsheet hash (`0xc7706c0c…94c8`);
+Then open `reports/index.html` in a browser. `benchmark` prints the canonical tearsheet hash (`0xfeebe6ff…92e6`);
 run it twice, or in another clone of the same code, and the hash is the same. Only `reports/tearsheet.json` changes
 relative to the committed files (it records the current git commit as an informational field); `results.json` and
 the raw exports come out byte-identical. A full `git clone --recurse-submodules` also works, just slower.
@@ -117,6 +117,37 @@ difference comes from after it (see limitations). CuratedRangeHook's higher fees
 but widen the no-arbitrage band, so LPs' gross ex-fee loss (the LVR proxy) rises; most of it comes back as fees
 (ADR-019).
 
+## Second pool (Base, with protocol fees)
+
+Uniswap v4 **WETH/VIOR, fee 0.01%, tick spacing 1, no hook** on Base (PoolId
+`0xa06fe0abc6419e4059e56db2c78ce38ebe941af0932e52213a2a95d1bbad52ea`; ADR-025). It is the only pool initialized in
+the endpoint's 60-day archive window that meets every rule **and** has swaps under a real, non-zero protocol fee
+(`0x019019` = 25 pips each direction, set at event 25). One single-sided LP position; the price falls ~93% over the tape.
+
+| Check | Result |
+|---|---|
+| Tape | 2,712 events (1 Initialize, 1 ModifyLiquidity, 2,709 Swap, 1 ProtocolFeeUpdated), blocks 62,635,829–63,113,253; tapeHash `0x8d91e327…61b9`; verified offline and against the Base RPC |
+| Hookless calibration | **2,709 / 2,709 exact** (EXACT_IN 2,709, FAIL 0), 6 / 6 checkpoints incl. `protocolFee`, raw hash `0xbec8aef1…99f1`, two runs identical |
+| Protocol-fee replay | **2,686 swaps executed under the protocol fee** (1,469 zeroForOne, 1,217 oneForZero); every Swap `fee` field = 125 = 25 + 100 − ⌊25·100/1e6⌋ (combined fee, `Pool.sol:307`) |
+| FixedFeeHook twin | 2,709 / 2,709 identical incl. the combined fee, 6 / 6 checkpoints, same raw hash |
+| Benchmark | parameters derived by code from pre-benchmark swaps (`npm run janus -- params`, ADR-027): k = 2, EWMA_ref 143,588,817, width 1,537, margin 1,117; each run twice, byte-identical; canonical hash `0x2e37bd3b…3420` (`reports/pool2/tearsheet.json`) |
+
+Blocks 62,853,800–63,113,253, anchored, budget 10% of active liquidity (≈0.226 WETH + 2.42M VIOR). VIOR at the
+historical price; arbitrage fees split between LPs and the protocol (ADR-026).
+
+| Run | LP fees | LVR proxy (of which arbitrage) | Hedged LP PnL | Δ vs FixedFeeHook | In range | Arb fees to LPs / protocol | Identity violations |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| FixedFeeHook + StaticRange | 9,630 | 1,309,670 (9,671) | −1,300,040 | — | 34.5% | 8,530 / 2,132 | 0 |
+| FixedFeeHook + BandRebalance | 2,912 | 387,031 (1,615) | −384,119 | — | 100% | 2,190 / 548 | 0 |
+| CuratedRangeHook + StaticRange | 2,264 | 1,311,687 (9,845) | −1,309,422 | **−9,382** | 34.5% | 2,725 / 2,289 | 0 |
+| CuratedRangeHook + BandRebalance | 632 | 385,719 (1,608) | −385,087 | **−968** | 100% | 631 / 627 | 0 |
+
+Here the LVR proxy is almost entirely the falling launch price (historical trades), and after the benchmark start
+the volatility EWMA sits below its pre-benchmark median, so CuratedRangeHook mostly charges its minimum (20 pips) and
+earns less than the fixed 100. Reproduce: `npm run janus -- calibrate --tape tapes/0xa06fe0ab…52ea`, then
+`npm run janus -- benchmark --config janus.base.config.json` and
+`npm run janus -- report --input reports/pool2/results.json --output reports/pool2/index.html`.
+
 ## Architecture
 
 ```mermaid
@@ -161,11 +192,12 @@ anchoring arbitrageur, then calls the strategy once — strategies never see fut
   (48–59% of its value idle on average).
 - **Gas is not priced in tokens.** Gas is reported in local-EVM gas units (relative to the FixedFeeHook baseline);
   `gasPriceWei` in the config is an assumption used only for `rebalanceCostWei`.
-- **Single pool, single chain.** One hookless HYPE/UNI pool on Unichain. Tapes start at the pool's Initialize; with
-  the RPC used here (1,000-block log limit, per-IP rate limit) pool selection required a history of at most ~60 days
-  (ADR-008).
-- **Proven only on synthetic data.** The real tape exercises EXACT_IN and EXACT_OUT swaps only. LIMIT and ZERO_MOVE
-  classification, Donate and ProtocolFeeUpdated replay are proven by synthetic tests, not on chain data.
+- **Two pools, two chains.** HYPE/UNI on Unichain and WETH/VIOR on Base (`--chain`, ADR-024). Tapes start at the
+  pool's Initialize; both RPCs limit history (Unichain: 1,000-block logs; Base: archive only for ~60 days, 50,000-block
+  logs), so pools must be younger than ~60 days (ADR-008). Pool 2 is a thin launch pool with a non-well-known token.
+- **Protocol-fee replay is proven on real data** (pool 2: 2,686 swaps under a directional protocol fee, exact). The
+  real tapes exercise EXACT_IN and EXACT_OUT only (LIMIT 0, ZERO_MOVE 0 in both histograms); LIMIT and ZERO_MOVE
+  classification and Donate replay are still proven only by synthetic tests.
 - **The tearsheet hash binds code content** (source, test, config and tape trees plus the submodule pins), not the git
   commit: docs-only commits keep it, any code or config change — committed or not — changes it (ADR-022).
 - **Hook compatibility:**
@@ -189,6 +221,6 @@ counterfactual, an external reference-price CSV, and trace validation (cut in AD
 
 `src/` replay engine, hooks, strategies · `examples/hooks/` bring-your-own hooks · `test/` Foundry tests (calibration,
 twin, matrix, benchmark entry) · `cli/` TypeScript CLI and metrics · `tapes/` committed tape · `reports/` calibration,
-raw exports, results, tearsheet, HTML · `docs/` specs, decisions (ADR-000…020), developer guide, demo script.
+raw exports, results, tearsheet, HTML · `docs/` specs, decisions (ADR-000…027), developer guide, demo script.
 
 License: MIT for Janus code; Uniswap v4-core files under BUSL-1.1 are compiled only for local tests (see `NOTICE.md`).
