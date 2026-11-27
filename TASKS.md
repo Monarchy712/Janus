@@ -69,7 +69,7 @@ Schedule and cuts per ADR-002; see docs/DECISIONS.md.
 ## Second pool (Base, protocol fees) — branch feature/second-pool
 - [x] ADR-024 Multi-chain support — owner: Claude — done: 2026-11-28 — evidence: `npm test` → 72 passed (cli/test/chains.test.ts 6 new); pool 1: calibrate FAIL 0 / raw hash 0x2191f069…a311, TwinTest 7,478 identical, AnchoredTest 0 arb trades, identity 0 violations ×5, R-01 byte-identical; canonical hash 0x2418cb57…7123 (cli code changed, ADR-022)
 - [ ] Base RPC probe — blocked: RPC_BASE not set in .env
-- [ ] Protocol-fee mechanics at the pin (file:line)
+- [x] Protocol-fee mechanics at the pin — owner: Claude — done: 2026-11-28 — evidence: docs/VERIFICATION_LEDGER.md PF-1..PF-4 (Pool.sol:105-106, ProtocolFees.sol:35-41, Pool.sol:286-307/385-397/439, ProtocolFeeLibrary.sol:17-45, PoolManager.sol:236-248); no path changes protocolFee without ProtocolFeeUpdated
 - [ ] Discovery on Base (reports/discovery-base.json)
 - [ ] Pool 2 validate / ADR-025 / tape / checkpoints
 - [ ] Pool 2 calibration
