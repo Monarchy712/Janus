@@ -60,5 +60,7 @@ Schedule and cuts per ADR-002; see docs/DECISIONS.md.
 
 - [x] Docs match reality (README, DEVELOPER_GUIDE, `calibrate` command added, CLI/doc audit, CI tape verify) — owner: Claude — done: 2026-11-28 — evidence: every `npm run janus --` command in README/DEVELOPER_GUIDE exists (`--help` audit); `tape verify` ok; `calibrate` → 7,478 swaps, FAIL 0, 15/15 checkpoints, calibration.json byte-identical
 
+- [x] E-01 Clean clone (ADR-021) — owner: Claude — done: 2026-11-28 — evidence: /tmp/janus-clean at a040c85, no RPC/.env: forge test 81 passed, npm test 62 passed, calibrate FAIL 0, benchmark canonical hash 0x8fd16ce7…8b80 = main repo; results and raw exports byte-identical
+
 ## P8 Final validation and submission — Dec 2 (Dec 3 buffer + submission only)
 - [ ] P8 Final validation (incl. README) — owner: — started: — done: — evidence:

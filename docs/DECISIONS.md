@@ -354,3 +354,10 @@ Format (from docs/IMPLEMENTATION_PLAN.md): `## ADR-NNN Title — Date — Status
   - step-static vs fixed-static (full window): Δ hedged LP PnL **+0.974 UNI** (ΔFees +2.640, ΔLVR proxy +1.666); arb identity: 794 arbitrage blocks, 0 violations.
   - The FixedFeeHook/CuratedRangeHook headlines are unchanged on the generic path (+11.952, +4.407).
   - `forge test` → 82 passed; `npm test` → 62 passed.
+
+## ADR-021 E-01 clean-clone check
+- **Date:** 2026-11-28
+- **Status:** Accepted — passes
+- **Method:** `git clone --recurse-submodules <repo> /tmp/janus-clean` at commit `a040c85`, no `.env`, `RPC_UNICHAIN` unset; the README quickstart verbatim: `forge build`, `forge test --no-match-contract Benchmark`, `npm ci`, `npm test`, `tape verify`, `calibrate`, `benchmark`, `report`.
+- **Evidence:** clone 18 min (nested OpenZeppelin history), every submodule at its pin (`forge-std` v1.14.0 `1801b054`, `v4-core` v4.0.0 `e50237c4`); `forge build` 21.6 s; `forge test` → `81 tests passed, 0 failed`; `npm test` → `62 passed`; `tape verify` ok (7,499 events); `calibrate` → FAIL 0, EXACT_IN 6,673, EXACT_OUT 805, 0 checkpoint mismatches, raw hash `0x2191f069…a311`, committed calibration files unchanged; `benchmark` → canonical tearsheet hash `0x8fd16ce7ac7373543be306c97d6c29767b0827afa6a9440d1a85e52a73ef8b80`, **identical** to the main repository at the same commit; `results.json` and all raw exports byte-identical; only `tearsheet.json` differs from the committed copy (its `gitCommit`). CI (`.github/workflows/ci.yml`) checks out submodules recursively, needs no RPC, and now also runs the offline `tape verify`.
+- **Consequences:** README states the clone time, the 81/82 test count and that only `tearsheet.json` changes on a re-run.

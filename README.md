@@ -25,13 +25,15 @@ ADR-005).
 | Determinism | two calibration runs → raw hash `0x2191f069…a311` both times | `test/Calibrate.t.sol` |
 | FixedFeeHook twin | a dynamic-fee twin with a hook charging the historical fee reproduces the hookless replay exactly: 7,478 / 7,478 swaps, 15 / 15 checkpoints, same raw hash; only PoolId, hook address, gas and the stored `slot0.lpFee` differ | `test/Twin.t.sol`, ADR-010 |
 | Arbitrage accounting | for every arbitrage trade, LPs' ex-fee loss = arbitrageur's net profit + fees paid, within stated rounding (max 3 wei per token over 3,224 arbitrage blocks, 0 violations) | ADR-019 |
-| Reproducible report (R-01) | two full benchmark runs at the same commit → identical canonical tearsheet hash (`0x30d24703…7e63` at commit `de84f27`) | `reports/tearsheet.json`, ADR-018 |
-| Tests | `forge test` → 82 passed; `npm test` → 62 passed | CI |
+| Reproducible report (R-01, E-01) | two full benchmark runs give the same canonical tearsheet hash, and a fresh clone with no RPC and no `.env` reproduces it: `0x8fd16ce7…8b80` at commit `a040c85` in both | `reports/tearsheet.json`, ADR-018, ADR-021 |
+| Tests | `forge test --no-match-contract Benchmark` → 81 passed (82 including the CLI-driven `BenchmarkTest`); `npm test` → 62 passed | CI |
 
 ## Quickstart (from a clean clone, no RPC needed)
 
 Requires Foundry **1.9.0** (`foundryup --install v1.9.0`), Node **≥ 22.12** and git. The tape, checkpoints and
-calibration are committed, so nothing below touches the network.
+calibration are committed, so nothing below touches the network except the clone itself. The recursive clone pulls
+Uniswap v4-core's own submodules (OpenZeppelin, solmate, forge-std) and can take several minutes; after that
+`forge build` takes about 20 s, the Foundry tests about 15 s and the benchmark about 25 s.
 
 ```bash
 git clone --recurse-submodules <repo-url> janus && cd janus
@@ -45,8 +47,9 @@ npm run janus -- benchmark --config janus.config.json
 npm run janus -- report
 ```
 
-Then open `reports/index.html` in a browser. `benchmark` prints the canonical tearsheet hash; run it twice and the
-hash is the same.
+Then open `reports/index.html` in a browser. `benchmark` prints the canonical tearsheet hash; run it twice, or in
+another clone at the same commit, and the hash is the same. Only `reports/tearsheet.json` changes relative to the
+committed files (it records the current git commit); `results.json` and the raw exports come out byte-identical.
 
 Building a tape for another pool needs an archive RPC in `.env` (`RPC_UNICHAIN=...`, see `.env.example`); see
 [docs/DEVELOPER_GUIDE.md](docs/DEVELOPER_GUIDE.md).
