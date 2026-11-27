@@ -8,9 +8,10 @@ export interface FetcherState {
   successes: number;
   failures: number;
   calls: number;
+  rateLimits: number;
 }
 
-export const newFetcherState = (): FetcherState => ({ successes: 0, failures: 0, calls: 0 });
+export const newFetcherState = (): FetcherState => ({ successes: 0, failures: 0, calls: 0, rateLimits: 0 });
 
 const RATE_LIMIT = /rate.?limit|too many requests|\b429\b|capacity|throttl/i;
 const RANGE_ERR =
@@ -93,6 +94,7 @@ export async function fetchLogsAdaptive(
         log("logs.halve", { from: cursor, window, reason: msg.slice(0, 200) });
         continue;
       }
+      if (isRateLimit(msg)) state.rateLimits++;
       if (retries >= maxRetries) throw new Error(`eth_getLogs failed at ${cursor}-${end}: ${msg}`);
       const delay = 2 ** retries * 250 + Math.floor(Math.random() * 250);
       retries++;

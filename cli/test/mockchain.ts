@@ -1,4 +1,5 @@
 import { encodeAbiParameters, encodeFunctionResult, pad, toHex } from "viem";
+import { poolStateSlot } from "../lib/initsearch.js";
 import { ERC20_META_ABI, STATE_VIEW_ABI, TOPIC } from "../lib/abi.js";
 import { poolIdOf, type PoolKey } from "../lib/pool.js";
 import type { Hex, RawLog, Rpc } from "../lib/rpc.js";
@@ -44,7 +45,26 @@ export function swapLog(id: Hex, block: bigint, logIndex = 0): RawLog {
 }
 
 /** A tiny in-memory chain: logs filtered by address + topics + block range. */
-export function mockChain(logs: RawLog[], opts: { finalized?: bigint; archive?: boolean; maxRange?: bigint; noFinalizedTag?: boolean } = {}): Rpc {
+export interface MockOpts {
+  finalized?: bigint;
+  archive?: boolean;
+  maxRange?: bigint;
+  noFinalizedTag?: boolean;
+  /** StateView has code from this block (default 0) */
+  stateViewFrom?: bigint;
+  /** PoolManager has code from this block (default 0) */
+  poolManagerFrom?: bigint;
+}
+
+/** block at which `id` was initialized according to the Initialize logs, if any */
+function initBlockOf(logs: RawLog[], id: string): bigint | undefined {
+  const l = logs.find((x) => x.topics[0] === TOPIC.INITIALIZE && x.topics[1] === id);
+  return l ? BigInt(l.blockNumber) : undefined;
+}
+
+export const SQRT_1_1 = 79228162514264337593543950336n;
+
+export function mockChain(logs: RawLog[], opts: MockOpts = {}): Rpc {
   const finalized = opts.finalized ?? 1_000n;
   return {
     chainId: async () => 130,
@@ -61,12 +81,27 @@ export function mockChain(logs: RawLog[], opts: { finalized?: bigint; archive?: 
         return f.topics.every((t, i) => t === null || (Array.isArray(t) ? t.includes(l.topics[i] as Hex) : l.topics[i] === t));
       });
     },
-    async getCode() {
+    async getCode(addr, block) {
+      const b = block === "latest" ? finalized : block;
+      if (addr === SV && b < (opts.stateViewFrom ?? 0n)) return "0x";
+      if (addr === PM && b < (opts.poolManagerFrom ?? 0n)) return "0x";
       return "0x6001";
     },
     async call(to, data, block) {
       if (opts.archive === false && block !== "latest") throw new Error("missing trie node");
-      if (to === SV) return encodeFunctionResult({ abi: STATE_VIEW_ABI, functionName: "getSlot0", result: [79228162514264337593543950336n, 0, 0, 3000] });
+      const b = block === "latest" ? finalized : block;
+      if (to === SV) {
+        const id = `0x${data.slice(10, 74)}`;
+        const ib = initBlockOf(logs, id);
+        const live = ib !== undefined && b >= ib;
+        return encodeFunctionResult({ abi: STATE_VIEW_ABI, functionName: "getSlot0", result: [live ? SQRT_1_1 : 0n, 0, 0, live ? 3000 : 0] });
+      }
+      if (to === PM && data.startsWith("0x1e2eaeaf")) {
+        const slot = `0x${data.slice(10)}`;
+        const init = logs.find((x) => x.topics[0] === TOPIC.INITIALIZE && poolStateSlot(x.topics[1] as Hex) === slot);
+        const live = init !== undefined && b >= BigInt(init.blockNumber);
+        return pad(toHex(live ? (3000n << 208n) | SQRT_1_1 : 0n), { size: 32 });
+      }
       const sel = data.slice(0, 10);
       if (sel === "0x313ce567") return encodeFunctionResult({ abi: ERC20_META_ABI, functionName: "decimals", result: 8 });
       if (sel === "0x95d89b41") return encodeFunctionResult({ abi: ERC20_META_ABI, functionName: "symbol", result: "TKN" });

@@ -113,8 +113,22 @@ Format (from docs/IMPLEMENTATION_PLAN.md): `## ADR-NNN Title — Date — Status
 
 ## ADR-006 Finality fallback when the RPC rejects the `finalized` tag
 - **Date:** 2026-11-27
-- **Status:** Proposed (needs user review)
+- **Status:** Accepted (user, 2026-11-27). The current endpoint serves `finalized` (probe: `"finalizedSource": "finalized"`); the fallback is kept.
 - **Context:** TAPE_FORMAT requires `toBlock` at or before the `finalized` block. The configured RPC answers `eth_getBlockByNumber("finalized")` and `("safe")` with `-32001 Unable to complete request at this time` (HTTP 503), while `latest` works (probe 2026-11-27: latest 65,030,380).
 - **Decision:** `cli/lib/finality.ts` tries the `finalized` tag first; if that fails it uses `latest − 43,200` (12 h of 1-second Unichain blocks, the OP-stack sequencing-window bound) and records `finalizedSource: "latest-43200"` in every output that uses it. Tape builds also re-check every block hash against the RPC (TAPE_FORMAT integrity checks).
 - **Evidence (file@commit):** `reports/rpc-probe.json` (`"finalizedSource": "latest-43200"`); `cli/test/pool-validate.test.ts` "finalizedBlock fallback (ADR-006)".
 - **Consequences:** The tape ends ~12 h behind the head. If a paid RPC serves `finalized`, it is used automatically.
+
+## ADR-007 Find Initialize by binary search, not log scanning
+- **Date:** 2026-11-27
+- **Status:** Accepted (user decision, 2026-11-27)
+- **Context:** The RPC allows at most 1,000 blocks per pool-filtered `eth_getLogs` (probe 2026-11-27: `"largestPoolFilteredGetLogsRange": "1000"`, error text "block range greater than 1000 max"). Scanning ~65M Unichain blocks for one Initialize log would cost ~65,000 calls.
+- **Decision:**
+  - The Initialize block is the smallest block where the pool's `sqrtPriceX96 != 0`, found by binary search over `[0, finalized]` with archive `eth_call` (~27 probes). Read via `StateView.getSlot0` where StateView has code at that block, else `PoolManager.extsload(keccak256(poolId ‖ uint256(6)))`, taking the low 160 bits (`lib/v4-core/src/libraries/StateLibrary.sol:11,324-325` and `getSlot0`). Blocks before the PoolManager existed count as uninitialized. Monotonic because `sqrtPriceX96 >= MIN_SQRT_PRICE > 0` once initialized.
+  - The Initialize log is then fetched only in that block (falling back to ±1 block) and the PoolKey/PoolId is verified as before.
+  - Log downloads (`cli/lib/parallel.ts`) run with limited concurrency: start at 4 parallel requests and halve (→2→1) after repeated rate limits; the concurrency used is recorded in outputs. No completed window for 15 min raises `StallError` (stop condition).
+  - Discovery scans the newest 30 days of Initialize events first, extending to 60 days only if no pool meets the Part C rule. Swaps for all discovery candidates are counted in one pass with `topics[1]` = an array of candidate PoolIds, split into batches if the provider limits topic-array size.
+  - Primary/backup swap counting stops at the 30,001 cap (ADR-004 #5).
+  - Before any download over 500 calls, the estimated calls, block range and concurrency are printed.
+- **Evidence (file@commit):** `cli/lib/initsearch.ts`, `cli/lib/parallel.ts`; `npm test` → `Test Files 5 passed (5)`, `Tests 30 passed (30)` (initsearch.test.ts covers: exact block, initialized at the first searched block, never initialized, initialized at the last block, extsload→StateView switch, pre-PoolManager blocks).
+- **Consequences:** Pool validation costs ~27 archive calls plus the swap-count download (capped). Supersedes the Initialize log scan in the blueprint's validate-pool.ts spec.

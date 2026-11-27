@@ -2,9 +2,11 @@ import { decodeFunctionResult, encodeFunctionData } from "viem";
 import { ADDRESSES, DYNAMIC_FEE_FLAG, ERC20_META_ABI, MAX_LP_FEE, STATE_VIEW_ABI, TOPIC } from "../lib/abi.js";
 import { errorMessage, log } from "../lib/log.js";
 import { finalizedBlock } from "../lib/finality.js";
-import { fetchLogsAdaptive, type FetcherState } from "../lib/logs.js";
+import { findInitializeBlock } from "../lib/initsearch.js";
+import { type FetcherState } from "../lib/logs.js";
+import { fetchLogsParallel } from "../lib/parallel.js";
 import { decodePoolLog, lower, poolIdOf, type PoolKey } from "../lib/pool.js";
-import type { Hex, Rpc } from "../lib/rpc.js";
+import type { Hex, RawLog, Rpc } from "../lib/rpc.js";
 
 export const SWAP_MIN = 2_000;
 export const SWAP_MAX = 30_000;
@@ -52,7 +54,14 @@ export interface ValidationResult {
   protocolFeeUpdatedCount: string;
   protocolFeeUpdatedCountComplete: boolean;
   archive: null | { block: string; method: string; ok: boolean; detail: string };
-  logFetch: { largestKnownGoodRange: string | null; calls: number; failures: number };
+  initSearch: null | { probes: number; methods: Record<string, number> };
+  logFetch: {
+    largestKnownGoodRange: string | null;
+    calls: number;
+    failures: number;
+    rateLimits: number;
+    concurrency: { initial: number; min: number; final: number } | null;
+  };
 }
 
 const str = (b: bigint) => b.toString();
@@ -126,18 +135,45 @@ export async function validatePool(rpc: Rpc, poolId: Hex, state: FetcherState): 
     protocolFeeUpdatedCount: "0",
     protocolFeeUpdatedCountComplete: false,
     archive: null,
-    logFetch: { largestKnownGoodRange: null, calls: 0, failures: 0 },
+    initSearch: null,
+    logFetch: { largestKnownGoodRange: null, calls: 0, failures: 0, rateLimits: 0, concurrency: null },
   };
   const finish = () => {
-    res.logFetch = { largestKnownGoodRange: state.knownGood?.toString() ?? null, calls: state.calls, failures: state.failures };
+    res.logFetch = {
+      ...res.logFetch,
+      largestKnownGoodRange: state.knownGood?.toString() ?? null,
+      calls: state.calls,
+      failures: state.failures,
+      rateLimits: state.rateLimits,
+    };
     res.pass = checks.every((c) => c.pass);
     return res;
   };
 
-  // 1. Initialize
-  const initLogs = await fetchLogsAdaptive(rpc, { address: addr.poolManager, topics: [TOPIC.INITIALIZE, poolId] }, 0n, finalized, state, { cap: 1 });
-  const initRaw = initLogs.logs[0];
-  add("Initialize found", !!initRaw, initRaw ? `block ${BigInt(initRaw.blockNumber)}` : "no Initialize log for this PoolId");
+  // 1. Initialize block by binary search over archive eth_call (ADR-007), then the log in that block
+  let initBlockFound: bigint | null;
+  try {
+    const s = await findInitializeBlock(rpc, chainId, poolId, 0n, finalized);
+    res.initSearch = { probes: s.probes, methods: s.methods };
+    initBlockFound = s.block;
+    res.archive = { block: str(finalized), method: Object.keys(s.methods).join("+"), ok: true, detail: `${s.probes} archive eth_calls` };
+  } catch (e) {
+    res.archive = { block: str(finalized), method: "eth_call", ok: false, detail: errorMessage(e).slice(0, 300) };
+    add("archive eth_call (Initialize binary search)", false, res.archive.detail);
+    return finish();
+  }
+  add("archive eth_call (Initialize binary search)", true, res.archive.detail);
+  let initRaw: RawLog | undefined;
+  if (initBlockFound !== null) {
+    const f = { address: addr.poolManager, topics: [TOPIC.INITIALIZE, poolId] as (Hex | Hex[] | null)[] };
+    initRaw = (await rpc.getLogs(f, initBlockFound, initBlockFound))[0];
+    if (!initRaw) initRaw = (await rpc.getLogs(f, initBlockFound > 0n ? initBlockFound - 1n : 0n, initBlockFound + 1n))[0];
+  }
+  add(
+    "Initialize found",
+    !!initRaw,
+    initRaw ? `block ${BigInt(initRaw.blockNumber)} (binary search: ${initBlockFound})` : `no Initialize log (binary search: ${initBlockFound})`,
+  );
   if (!initRaw) return finish();
   const ev = decodePoolLog(initRaw);
   if (ev.eventName !== "Initialize") throw new Error("unexpected event");
@@ -167,19 +203,16 @@ export async function validatePool(rpc: Rpc, poolId: Hex, state: FetcherState): 
   for (const t of res.tokens)
     add(`ERC20 metadata ${t.address}`, t.hasCode && t.decimals !== null, `hasCode=${t.hasCode} decimals=${t.decimals} symbol=${t.symbol}`);
 
-  // 4. Archive eth_call at the Initialize block
-  res.archive = await probeArchive(rpc, chainId, poolId, initBlock);
-  add("archive eth_call at Initialize block", res.archive.ok, `${res.archive.method}: ${res.archive.detail}`);
-
   // 5. Swap and ProtocolFeeUpdated counts (capped, ADR-004 #5)
-  const counted = await fetchLogsAdaptive(
+  const counted = await fetchLogsParallel(
     rpc,
     { address: addr.poolManager, topics: [[TOPIC.SWAP, TOPIC.PROTOCOL_FEE_UPDATED], poolId] },
     initBlock,
     finalized,
     state,
-    { cap: SWAP_CAP, countTopic: TOPIC.SWAP },
+    { cap: SWAP_CAP, countTopic: TOPIC.SWAP, label: `count ${poolId.slice(0, 10)}` },
   );
+  res.logFetch.concurrency = counted.concurrency;
   const swaps = counted.logs.filter((l) => l.topics[0] === TOPIC.SWAP).length;
   const pfees = counted.logs.filter((l) => l.topics[0] === TOPIC.PROTOCOL_FEE_UPDATED).length;
   res.swapCountCapped = swaps >= SWAP_CAP;
