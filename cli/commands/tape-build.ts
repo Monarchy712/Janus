@@ -1,6 +1,5 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { keccak256 } from "viem";
 import { TOPIC } from "../lib/abi.js";
 import { fsWindowCache } from "../lib/cache.js";
 import { finalizedBlock } from "../lib/finality.js";
@@ -10,11 +9,10 @@ import type { FetcherState } from "../lib/logs.js";
 import { fetchLogsParallel } from "../lib/parallel.js";
 import { lower } from "../lib/pool.js";
 import type { Hex, Rpc } from "../lib/rpc.js";
-import { canonicalLine, CHUNK_SIZE, chunkName, countByKind, encodeChunk, Kind, sortDedupe, TAPE_SCHEMA, tapeHash, toTapeLine } from "../lib/tape.js";
+import { Kind, sortDedupe, toTapeLine } from "../lib/tape.js";
+import { writeTapeDir } from "../lib/tapefiles.js";
 import type { ValidationResult } from "./pool-validate.js";
 
-export const TOOL_VERSION = "janus/0.1.0";
-export const V4_CORE_PIN = "v4.0.0@e50237c43811bd9b526eff40f26772152a42daba";
 
 export interface BuildOptions {
   validationPath: string;
@@ -74,57 +72,36 @@ export async function buildTape(rpc: Rpc, poolId: Hex, state: FetcherState, o: B
   if (hashMismatches) throw new Error(`${hashMismatches} events have a blockHash/timestamp that differs from getBlock(bn)`);
 
   // 5. Canonical JSONL, hash, chunks, meta
-  const lines = events.map(canonicalLine);
-  const hash = tapeHash(lines);
   mkdirSync(o.outDir, { recursive: true });
-  writeFileSync(join(o.outDir, "tape.jsonl"), lines.join("\n") + "\n");
-  const chunks: { file: string; events: number; keccak256: Hex }[] = [];
-  for (let i = 0; i * CHUNK_SIZE < events.length; i++) {
-    const data = encodeChunk(events.slice(i * CHUNK_SIZE, (i + 1) * CHUNK_SIZE));
-    writeFileSync(join(o.outDir, chunkName(i)), Buffer.from(data.slice(2), "hex"));
-    chunks.push({ file: chunkName(i), events: Math.min(CHUNK_SIZE, events.length - i * CHUNK_SIZE), keccak256: keccak256(data) });
-  }
   writeFileSync(join(o.outDir, "ledger.json"), JSON.stringify(r.ledger.map((w) => [w.from.toString(), w.to.toString(), w.logs])) + "\n");
-  const counts = countByKind(events);
-  const meta = {
-    schema: TAPE_SCHEMA,
+  const meta = writeTapeDir(o.outDir, events, {
     chainId,
     poolManager: lower(v.poolManager),
     stateView: lower(v.stateView),
     poolId,
-    poolKey: {
-      currency0: v.poolKey.currency0,
-      currency1: v.poolKey.currency1,
-      fee: String(v.poolKey.fee),
-      tickSpacing: String(v.poolKey.tickSpacing),
-      hooks: v.poolKey.hooks,
-    },
-    tokens: v.tokens.map((t) => ({ address: t.address, decimals: String(t.decimals), symbol: t.symbol })),
-    fromBlock: fromBlock.toString(),
-    toBlock: toBlock.toString(),
+    poolKey: v.poolKey,
+    tokens: v.tokens,
+    fromBlock,
+    toBlock,
     fromBlockHash: lower((headers.get(fromBlock) as { hash: Hex }).hash),
     toBlockHash: lower((headers.get(toBlock) as { hash: Hex }).hash),
-    finalizedBlockAtBuild: fin.block.toString(),
-    finalizedSource: fin.source,
-    events: { ...counts, total: events.length },
-    duplicatesRemoved: duplicates,
-    tapeHash: hash,
-    chunkSize: CHUNK_SIZE,
-    chunks,
-    ledger: { windows: r.ledger.length, file: "ledger.json" },
-    rpc: {
-      largestKnownGoodRange: state.knownGood?.toString() ?? null,
-      concurrency: r.concurrency,
-      logCalls: r.calls,
-      headerCalls: blocks.length,
-      rateLimits: r.rateLimits,
-      archive: v.archive?.ok ?? null,
+    extra: {
+      finalizedBlockAtBuild: fin.block.toString(),
+      finalizedSource: fin.source,
+      duplicatesRemoved: duplicates,
+      ledger: { windows: r.ledger.length, file: "ledger.json" },
+      rpc: {
+        largestKnownGoodRange: state.knownGood?.toString() ?? null,
+        concurrency: r.concurrency,
+        logCalls: r.calls,
+        headerCalls: blocks.length,
+        rateLimits: r.rateLimits,
+        archive: v.archive?.ok ?? null,
+      },
     },
-    toolVersion: TOOL_VERSION,
-    v4CorePin: V4_CORE_PIN,
-    createdAt: new Date().toISOString(),
-  };
-  writeFileSync(join(o.outDir, "meta.json"), JSON.stringify(meta, null, 2) + "\n");
+  });
+  const hash = meta.tapeHash;
+  const chunks = meta.chunks;
   log("tape.built", { poolId, events: events.length, tapeHash: hash, chunks: chunks.length });
   return meta;
 }

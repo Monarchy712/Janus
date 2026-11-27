@@ -48,6 +48,7 @@ export async function verifyTape(dir: string, rpc?: Rpc): Promise<VerifyResult> 
 
   // chunks: re-encode from JSONL, compare to file bytes and meta hashes, and decode the files
   for (let i = 0; i < meta.chunks.length; i++) {
+    if (String(meta.chunks.length) !== String(meta.chunkCount)) errors.push("chunkCount mismatch");
     const c = meta.chunks[i];
     const p = join(dir, c.file);
     if (!existsSync(p)) {

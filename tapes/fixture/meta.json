@@ -1,0 +1,52 @@
+{
+  "schema": "janus.tape/0.1",
+  "chainId": "130",
+  "poolManager": "0x1f98400000000000000000000000000000000004",
+  "stateView": "0x86e8631a016f9068c3f085faf484ee3f5fdee8f2",
+  "poolId": "0xbd0f3a7cf4cf5f48ebe850474c8c0012fa5fe893ab811a8b8743a52b83aa8939",
+  "poolKey": {
+    "currency0": "0x0555e30da8f98308edb960aa94c0db47230d2b9c",
+    "currency1": "0x078d782b760474a361dda0af3839290b0ef57ad6",
+    "fee": "3000",
+    "tickSpacing": "60",
+    "hooks": "0x0000000000000000000000000000000000000000"
+  },
+  "tokens": [
+    {
+      "address": "0x0555e30da8f98308edb960aa94c0db47230d2b9c",
+      "decimals": "8",
+      "symbol": "WBTC"
+    },
+    {
+      "address": "0x078d782b760474a361dda0af3839290b0ef57ad6",
+      "decimals": "6",
+      "symbol": "USDC"
+    }
+  ],
+  "fromBlock": "100",
+  "toBlock": "200",
+  "fromBlockHash": "0x00000000000000000000000000000000000000000000000000000000000002bd",
+  "toBlockHash": "0x0000000000000000000000000000000000000000000000000000000000000579",
+  "events": {
+    "INIT": 1,
+    "MODIFY": 3,
+    "SWAP": 2,
+    "DONATE": 1,
+    "PFEE": 1,
+    "total": 8
+  },
+  "tapeHash": "0x55e31b5095123d3ef604af525e817a665073bc914cd4dfb90a6357257b940b99",
+  "chunkSize": "2000",
+  "chunkCount": "1",
+  "chunks": [
+    {
+      "file": "tape.bin.000",
+      "events": 8,
+      "keccak256": "0x6f08c73f85478c70475a0129dfd22b38805e02c11cc7711c7a01220dc543fa01"
+    }
+  ],
+  "note": "synthetic fixture from cli/test/fixtures.ts; not chain data",
+  "toolVersion": "janus/0.1.0",
+  "v4CorePin": "v4.0.0@e50237c43811bd9b526eff40f26772152a42daba",
+  "createdAt": "2026-11-27T00:00:00.000Z"
+}
