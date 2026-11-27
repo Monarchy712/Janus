@@ -36,6 +36,7 @@ abstract contract StrategyHarness is StrategyRunner {
         noReports = true; // never overwrite the committed FixedFeeHook twin reports; raw export is per runId
         _setUpTwin(TAPE, curated ? "CuratedRangeHook.sol:CuratedRangeHook" : "FixedFeeHook.sol:FixedFeeHook");
         if (benchFrom == 0) benchFrom = _defaultBenchFrom();
+        feeBenchFrom = benchFrom;
         s = _replayAll(Mode.TWIN);
     }
 

@@ -165,6 +165,9 @@ abstract contract TapeReplay is Test, TapeReader {
     mapping(bytes4 => uint256) internal revCount;
     uint24 internal feeMin;
     uint24 internal feeMax;
+    uint64 internal feeBenchFrom; // set by the runner; fee range also tracked from this block
+    uint24 internal feeMinBench;
+    uint24 internal feeMaxBench;
     uint256 internal blockSwapGas; // gas of this block's swap calls (pool + hook), reset per block
     uint256 internal totalSwapGas;
     uint256 internal revTotal;
@@ -244,6 +247,8 @@ abstract contract TapeReplay is Test, TapeReader {
         delete revSel;
         feeMin = type(uint24).max;
         feeMax = 0;
+        feeMinBench = type(uint24).max;
+        feeMaxBench = 0;
         blockSwapGas = 0;
         totalSwapGas = 0;
         revTotal = 0;
@@ -525,6 +530,10 @@ abstract contract TapeReplay is Test, TapeReader {
             uint24 fee = _lastSwapFee();
             if (fee < feeMin) feeMin = fee;
             if (fee > feeMax) feeMax = fee;
+            if (feeBenchFrom != 0 && e.blockNumber >= feeBenchFrom) {
+                if (fee < feeMinBench) feeMinBench = fee;
+                if (fee > feeMaxBench) feeMaxBench = fee;
+            }
         } catch (bytes memory err) {
             vm.getRecordedLogs();
             code = F_REVERT;

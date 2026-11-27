@@ -243,3 +243,19 @@ Format (from docs/IMPLEMENTATION_PLAN.md): `## ADR-NNN Title — Date — Status
   - BandRebalance also redeploys when it holds no position (e.g. after a rejected action); otherwise as STRATEGY_SPEC.
 - **Finding (counterfactual dynamics):** at block 64,238,616 the dominant background LP withdrew 1.461e23 liquidity (~91% of the pool). From then on the 10%-sized strategy position is ~97% of active liquidity; history's fixed order sizes, which swung the thin historical pool up to tick 26,399, barely move the twin's price (it stays near 25,800). This is the `orderFlowFixed` limitation at its most visible: real arbitrageurs would have traded far more against a deep LP. Results after that block are not representative of market behaviour.
 - **Evidence:** `test/Strategy.t.sol` (regression + V-04, V-02/V-03, I-09), `test/unit/Strategies.t.sol` (U-08).
+
+## ADR-014 P6-T1 raw export and the 2×2 matrix (sanity, not metrics)
+- **Date:** 2026-11-27
+- **Status:** Accepted
+- **Decision:** Raw per-block records (METRICS_SPEC inputs plus `feesUncollected0/1` and `inRange`) are written from `benchFrom` to `reports/raw/<tape>/<runId>.jsonl`, preceded by a header with run labels (`counterfactual`, `orderFlowFixed`, `backgroundLiquidityExogenous`, `referencePriceEndogenous`). Records contain no runtime and no addresses (ADR-011). `rawExportHash` chains every written line. Each cell also writes `<runId>.summary.json` (deterministic sanity numbers).
+- **Evidence** (`forge test --match-contract MatrixTest -vv`, each cell run twice, raw hash, raw file and summary identical; 4 passed):
+
+| runId | hook fee charged (whole run / since benchFrom) | rebalances | deploys | fees collected (HYPE / UNI) | uncollected at end (HYPE / UNI) | blocks in range | reverts | rawExportHash |
+|---|---|---|---|---|---|---|---|---|
+| fixed-static | 2500–2500 / 2500–2500 | 0 | 1 | 0 / 0 | 0.17681 / 2.65364 | 3,339 / 3,339 | 0 | `0x04b86f06…a51c` |
+| fixed-band | 2500–2500 / 2500–2500 | 2 | 3 | 0.07131 / 0.60767 | 0.08953 / 1.50567 | 3,339 / 3,339 | 0 | `0xf6c88fcc…6f70` |
+| curated-static | 2500–4538 / 2500–3020 | 0 | 1 | 0 / 0 | 0.17986 / 2.72667 | 3,339 / 3,339 | 0 | `0xf63b7116…a7f6` |
+| curated-band | 2500–4538 / 2500–3040 | 2 | 3 | 0.07282 / 0.64504 | 0.09089 / 1.51585 | 3,339 / 3,339 | 0 | `0x8d674f13…19ca` |
+
+  benchFrom 64,167,113 in all runs; budgets: FixedFee 54.36602 HYPE / 666.36346 UNI, Curated 54.38778 HYPE / 666.07763 UNI (the curated pool state at benchFrom already differs). FixedFee twins match history for the 3,743 swaps before benchFrom and diverge after it (strategy liquidity); CuratedRange twins diverge from the second swap (fee ≠ 2500).
+- **Consequences / caveats:** every strategy stays in range for all 3,339 blocks because the twin price is pinned after the 91% background withdrawal at block 64,238,616 (ADR-013 finding); CuratedRange's fee is low after benchFrom (≤ 3,040) for the same reason (little twin price movement → small EWMA). These numbers are sanity checks of the machinery, not economic conclusions.
