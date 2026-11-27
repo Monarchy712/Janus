@@ -1,9 +1,12 @@
 import { keccak256, stringToBytes, type Hex } from "viem";
 
 /**
- * Canonical form (TEARSHEET_SCHEMA "Canonical hash" + ADR-011): object keys sorted, numbers (and bigints) as
- * decimal strings, no whitespace; the top-level `hashes` and every `createdAt` key are excluded.
+ * Canonical form (TEARSHEET_SCHEMA "Canonical hash" + ADR-011 + ADR-022): object keys sorted, numbers (and bigints)
+ * as decimal strings, no whitespace; the top-level `hashes` and every `createdAt` and `gitCommit` key are excluded.
+ * `gitCommit` is informational: code identity is bound by `tool.codeBinding` (content hashes of the code paths).
  */
+export const EXCLUDED_KEYS = new Set(["createdAt", "gitCommit"]);
+
 export function canonicalize(v: unknown, top = true): unknown {
   if (Array.isArray(v)) return v.map((x) => canonicalize(x, false));
   if (typeof v === "number" || typeof v === "bigint") return v.toString();
@@ -11,7 +14,7 @@ export function canonicalize(v: unknown, top = true): unknown {
     const o = v as Record<string, unknown>;
     const out: Record<string, unknown> = {};
     for (const k of Object.keys(o).sort()) {
-      if (k === "createdAt" || (top && k === "hashes")) continue;
+      if (EXCLUDED_KEYS.has(k) || (top && k === "hashes")) continue;
       out[k] = canonicalize(o[k], false);
     }
     return out;

@@ -46,7 +46,6 @@ describe("canonical tearsheet hash (ADR-011, TEARSHEET_SCHEMA)", () => {
       (t) => ((t.runs[0] as { hook: { runtimeCodehash: string } }).hook.runtimeCodehash = "0xbc"),
       (t) => ((t.runs[0] as { strategy: { buildInfoHash: string } }).strategy.buildInfoHash = "0xef"),
       (t) => ((t.runs[0] as { config: { configHash: string } }).config.configHash = "0xfe"),
-      (t) => (t.tool.gitCommit = "abd"),
       (t) => ((t.runs[0] as { metrics: Record<string, { value: string }> }).metrics["full.lvrProxy"]!.value = "17"),
     ];
     for (const mut of muts) {
@@ -54,6 +53,19 @@ describe("canonical tearsheet hash (ADR-011, TEARSHEET_SCHEMA)", () => {
       mut(t);
       expect(canonicalHash(t)).not.toBe(h0);
     }
+  });
+});
+
+describe("ADR-022: gitCommit is informational", () => {
+  it("does not change the canonical hash", () => {
+    const t = minimal();
+    t.tool.gitCommit = "a-different-commit";
+    expect(canonicalHash(t)).toBe(canonicalHash(minimal()));
+  });
+  it("code binding does", () => {
+    const a = { ...minimal(), tool: { ...minimal().tool, codeBinding: { paths: { src: "aaa" } } } };
+    const b = { ...minimal(), tool: { ...minimal().tool, codeBinding: { paths: { src: "bbb" } } } };
+    expect(canonicalHash(a)).not.toBe(canonicalHash(b));
   });
 });
 

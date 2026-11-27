@@ -4,6 +4,7 @@ import { basename, join } from "node:path";
 import Ajv2020Module from "ajv/dist/2020.js";
 import { encodeAbiParameters, getAddress, keccak256, slice, stringToBytes, type Hex } from "viem";
 import { canonicalHash } from "../lib/canonical.js";
+import { codeBinding } from "../lib/codebinding.js";
 import { log } from "../lib/log.js";
 import { arbIdentity, computeSegment, headline, type Headline, type IdentityReport, type Metrics } from "../metrics/compute.js";
 import { readRaw } from "../metrics/raw.js";
@@ -187,7 +188,8 @@ export function buildTearsheet(cfg: BenchCfg, res: ReturnType<typeof computeResu
     schema: "janus.tearsheet/0.1",
     tool: {
       version: VERSION,
-      gitCommit: sh("git", ["rev-parse", "HEAD"]),
+      gitCommit: sh("git", ["rev-parse", "HEAD"]), // informational only, excluded from the canonical hash (ADR-022)
+      codeBinding: codeBinding([cfg.tape]),
       forgeVersion: sh("forge", ["--version"]).split("\n")[0],
       solc: "0.8.26",
       v4CorePin: m.v4CorePin,
