@@ -2,19 +2,60 @@ import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import Ajv2020Module from "ajv/dist/2020.js";
-import { keccak256, stringToBytes, type Hex } from "viem";
+import { encodeAbiParameters, getAddress, keccak256, slice, stringToBytes, type Hex } from "viem";
 import { canonicalHash } from "../lib/canonical.js";
 import { log } from "../lib/log.js";
 import { arbIdentity, computeSegment, headline, type Headline, type IdentityReport, type Metrics } from "../metrics/compute.js";
 import { readRaw } from "../metrics/raw.js";
 import { VERSION } from "../version.js";
 
+/** ADR-020: any hook, configured by artifact, flag bits and constructor args (with placeholders). */
+export interface HookCfg {
+  name: string; // "FixedFeeHook" marks the baseline
+  artifact: string; // forge artifact "File.sol:Contract" (src/ or examples/)
+  flags: string; // hook permission bits, e.g. "0x08C0"
+  constructorArgs: { types: string[]; values: (string | string[])[] };
+  setBandAtBench?: boolean; // call setBand(tick ± 20·spacing) at benchFrom (CuratedRangeHook)
+}
 export interface RunCfg {
   id: string;
-  hook: "FixedFeeHook" | "CuratedRangeHook";
-  hookArgs: Record<string, string>;
+  hook: HookCfg;
   strategy: "StaticRange" | "BandRebalance";
   strategyArgs: Record<string, string>;
+}
+
+/** address(uint160(uint256(keccak256("janus.placeholder.<name>")))) — the harness swaps these for real addresses */
+export function placeholder(name: string): Hex {
+  return getAddress(slice(keccak256(stringToBytes(`janus.placeholder.${name}`)), 12));
+}
+
+const PLACEHOLDERS: Record<string, string> = {
+  $manager: "manager",
+  $curator: "curator",
+  $backgroundRouter: "backgroundRouter",
+  $strategyRouter: "strategyRouter",
+};
+
+/** ABI-encode configured constructor args; `$routers` = [background router, strategy router]. */
+export function encodeHookArgs(h: HookCfg): Hex {
+  const { types, values } = h.constructorArgs;
+  if (types.length !== values.length) throw new Error(`hook ${h.name}: ${types.length} types but ${values.length} values`);
+  const conv = (type: string, v: string): unknown => {
+    const ph = PLACEHOLDERS[v];
+    if (ph) return placeholder(ph);
+    if (type === "address") return getAddress(v);
+    if (type === "bool") return v === "true";
+    if (/^u?int\d*$/.test(type)) return BigInt(v);
+    if (/^bytes\d+$/.test(type)) return v as Hex;
+    throw new Error(`hook ${h.name}: unsupported constructor arg type ${type}`);
+  };
+  const vals = values.map((v, i) => {
+    const type = types[i] as string;
+    if (v === "$routers") return [placeholder("backgroundRouter"), placeholder("strategyRouter")];
+    if (Array.isArray(v)) return v.map((x) => conv(type.replace(/\[\]$/, ""), x));
+    return conv(type, v);
+  });
+  return encodeAbiParameters(types.map((type) => ({ type })), vals as never);
 }
 export interface BenchCfg {
   tape: string;
@@ -36,17 +77,16 @@ type AjvCtor = new (o: { allErrors: boolean; strict: boolean }) => {
 };
 const Ajv2020 = ((Ajv2020Module as unknown as { default?: AjvCtor }).default ?? (Ajv2020Module as unknown as AjvCtor)) as AjvCtor;
 
-const ARTIFACT: Record<string, string> = {
-  FixedFeeHook: "out/FixedFeeHook.sol/FixedFeeHook.json",
-  CuratedRangeHook: "out/CuratedRangeHook.sol/CuratedRangeHook.json",
-  StaticRange: "out/StaticRange.sol/StaticRange.json",
-  BandRebalance: "out/BandRebalance.sol/BandRebalance.json",
-};
+/** "File.sol:Contract" → out/File.sol/Contract.json */
+function artifactPath(artifact: string): string {
+  const [file, contract] = artifact.split(":");
+  return `out/${file}/${contract}.json`;
+}
 
-/** keccak256 of the artifact's compiler metadata (compiler, optimizer, evm, relative source hashes) — ADR-003 #30. */
-function metadataHash(name: string): Hex {
-  const p = ARTIFACT[name];
-  if (!p || !existsSync(p)) throw new Error(`artifact for ${name} missing; run forge build`);
+/** keccak256 of the artifact's compiler metadata (compiler, optimizer, evm, relative source paths) — ADR-003 #30. */
+function metadataHash(artifact: string): Hex {
+  const p = artifactPath(artifact);
+  if (!existsSync(p)) throw new Error(`artifact ${artifact} missing at ${p}; run forge build`);
   return keccak256(stringToBytes((JSON.parse(readFileSync(p, "utf8")) as { rawMetadata: string }).rawMetadata));
 }
 
@@ -67,8 +107,12 @@ function childEnv(extra: Record<string, string>): NodeJS.ProcessEnv {
 export function runForge(cfg: BenchCfg, run: RunCfg): void {
   const runJson = JSON.stringify({
     id: run.id,
-    hook: run.hook,
-    hookArgs: run.hookArgs,
+    hook: {
+      artifact: run.hook.artifact,
+      flags: BigInt(run.hook.flags).toString(),
+      argsHex: encodeHookArgs(run.hook),
+      setBandAtBench: run.hook.setBandAtBench ?? false,
+    },
     strategy: run.strategy,
     strategyArgs: run.strategyArgs,
     anchored: cfg.anchored,
@@ -110,14 +154,20 @@ export function computeResults(cfg: BenchCfg) {
       preWithdrawal: computeSegment(recs, { ...base, from: bench, to: w - 1n, isFullWindow: true }),
       postWithdrawal: computeSegment(recs, { ...base, from: w, to: toBlock, isFullWindow: false }),
     };
+    // integrity: the raw file must be exactly what the forge run hashed (catches files overwritten by another writer)
+    let chain: Hex = `0x${"0".repeat(64)}`;
+    for (const line of readFileSync(join("reports/raw", tapeName, `${run.id}.jsonl`), "utf8").replace(/\n$/, "").split("\n")) {
+      chain = keccak256(encodeAbiParameters([{ type: "bytes32" }, { type: "string" }], [chain, line]));
+    }
+    if (chain !== bind.rawExportHash) throw new Error(`run ${run.id}: raw file hash ${chain} != forge-recorded ${bind.rawExportHash}`);
     const identity = arbIdentity(recs);
     if (identity.violations > 0) throw new Error(`run ${run.id}: ${identity.violations} arbitrage blocks break the accounting identity (ADR-019)`);
     return { run, header, bind, metrics, identity };
   });
   const headlines: Headline[] = [];
   for (const c of runs) {
-    if (c.run.hook === "FixedFeeHook") continue;
-    const b = runs.find((x) => x.run.hook === "FixedFeeHook" && x.run.strategy === c.run.strategy);
+    if (c.run.hook.name === "FixedFeeHook") continue;
+    const b = runs.find((x) => x.run.hook.name === "FixedFeeHook" && x.run.strategy === c.run.strategy);
     if (!b) throw new Error(`no FixedFeeHook baseline for strategy ${c.run.strategy}`);
     for (const seg of SEGMENTS) headlines.push(headline(c.metrics[seg], b.metrics[seg], c.run.id, b.run.id, seg));
   }
@@ -154,11 +204,13 @@ export function buildTearsheet(cfg: BenchCfg, res: ReturnType<typeof computeResu
       return {
         id: r.run.id,
         hook: {
-          name: r.run.hook, runtimeCodehash: r.bind.hookRuntimeCodehash, buildInfoHash: metadataHash(r.run.hook),
-          address: r.bind.hookAddress, permissions: "0x08C0", constructorArgs: { ...r.run.hookArgs, routers: "[background, strategy]" },
+          name: r.run.hook.name, artifact: r.run.hook.artifact, runtimeCodehash: r.bind.hookRuntimeCodehash,
+          buildInfoHash: metadataHash(r.run.hook.artifact), address: r.bind.hookAddress, permissions: r.run.hook.flags,
+          constructorArgs: r.run.hook.constructorArgs,
         },
         strategy: {
-          name: r.run.strategy, runtimeCodehash: r.bind.strategyRuntimeCodehash, buildInfoHash: metadataHash(r.run.strategy),
+          name: r.run.strategy, runtimeCodehash: r.bind.strategyRuntimeCodehash,
+          buildInfoHash: metadataHash(`${r.run.strategy}.sol:${r.run.strategy}`),
           params: r.run.strategyArgs,
         },
         config: {
@@ -203,7 +255,7 @@ export function runBenchmark(configPath: string, opts: { skipForge?: boolean } =
     schema: "janus.results/0.1",
     config: cfg,
     runs: res.runs.map((r) => ({
-      id: r.run.id, hook: r.run.hook, strategy: r.run.strategy, labels: r.header.labels, bindings: r.bind, metrics: r.metrics,
+      id: r.run.id, hook: r.run.hook.name, strategy: r.run.strategy, labels: r.header.labels, bindings: r.bind, metrics: r.metrics,
       arbAccountingIdentity: identityJson(r.identity),
     })),
     headlines: res.headlines,

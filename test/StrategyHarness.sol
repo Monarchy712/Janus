@@ -29,9 +29,76 @@ abstract contract StrategyHarness is StrategyRunner {
     uint256 internal crRef = CR_REF;
     bool internal anchoredRun = true; // ADR-015: anchored is the default for benchmark runs
 
+    // ADR-020 generic configured hooks: artifact, flag bits and ABI-encoded constructor args with placeholders
+    bool internal genericHook;
+    uint160 internal cfgFlags;
+    bytes internal cfgArgs;
+
+    function _hookFlags() internal view override returns (uint160) {
+        return genericHook ? cfgFlags : 0x08C0;
+    }
+
     function _hookArgs(TapeMeta memory m, address[] memory routers) internal view override returns (bytes memory) {
+        if (genericHook) return _fillPlaceholders(cfgArgs, routers);
         if (useCurated) return abi.encode(manager, address(this), crBase, crMin, crMax, crK, crAlpha, crRef, routers);
         return abi.encode(manager, m.key.fee, routers);
+    }
+
+    /// @notice Placeholder addresses used by the CLI when it ABI-encodes constructor args from janus.config.json:
+    ///         address(uint160(uint256(keccak256("janus.placeholder.<name>")))). Replaced word by word with the real
+    ///         addresses once the world's routers exist (ADR-003 #22).
+    function _placeholder(string memory name) internal pure returns (uint256) {
+        return uint256(uint160(uint256(keccak256(bytes(string.concat("janus.placeholder.", name))))));
+    }
+
+    function _fillPlaceholders(bytes memory a, address[] memory routers) internal view returns (bytes memory out) {
+        out = a;
+        uint256 pm = _placeholder("manager");
+        uint256 cu = _placeholder("curator");
+        uint256 bgp = _placeholder("backgroundRouter");
+        uint256 stp = _placeholder("strategyRouter");
+        for (uint256 off = 0; off + 32 <= out.length; off += 32) {
+            uint256 w;
+            assembly ("memory-safe") {
+                w := mload(add(add(out, 32), off))
+            }
+            uint256 r = w;
+            if (w == pm) r = uint256(uint160(address(manager)));
+            else if (w == cu) r = uint256(uint160(address(this)));
+            else if (w == bgp) r = uint256(uint160(routers[0]));
+            else if (w == stp) r = uint256(uint160(routers[1]));
+            if (r != w) {
+                assembly ("memory-safe") {
+                    mstore(add(add(out, 32), off), r)
+                }
+            }
+        }
+    }
+
+    /// @notice One TWIN run of any configured hook (ADR-020).
+    function _runGeneric(
+        string memory artifact,
+        uint160 flags,
+        bytes memory argsTemplate,
+        bool setBand,
+        IStrategy strat,
+        string memory sName,
+        string memory rid
+    ) internal returns (Stats memory s) {
+        genericHook = true;
+        cfgFlags = flags;
+        cfgArgs = argsTemplate;
+        _resetRunner();
+        strategy = strat;
+        strategyName = sName;
+        runId = rid;
+        setBandAtBench = setBand;
+        noReports = true;
+        _setUpTwin(TAPE, artifact);
+        if (benchFrom == 0) benchFrom = _defaultBenchFrom();
+        feeBenchFrom = benchFrom;
+        anchored = anchoredRun;
+        s = _replayAll(Mode.TWIN);
     }
 
     /// @notice One TWIN run: fresh world (routers, then hook), strategy entering at benchFrom.

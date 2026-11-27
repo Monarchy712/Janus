@@ -8,7 +8,8 @@ import {BandRebalance} from "../src/strategies/BandRebalance.sol";
 
 /// @notice P6-T1: {FixedFeeHook, CuratedRangeHook} x {StaticRange, BandRebalance} on the ADR-005 tape.
 ///         Each cell runs twice; both the raw-export hash and the written file must be identical (ADR-011).
-///         Writes reports/raw/<tape>/<runId>.jsonl and <runId>.summary.json (sanity numbers, not metrics).
+///         Writes reports/raw/<tape>/matrix-<cell>.jsonl and .summary.json (sanity numbers, not metrics); run ids are
+///         prefixed so `forge test` never overwrites the benchmark's raw exports (ADR-020).
 contract MatrixTest is StrategyHarness {
     string constant RAW_DIR = "reports/raw/0x91891dfdad067e0b5e35d0ed2e8d965568c46e484619bda77ce6342a74dfb0e0/";
 
@@ -87,18 +88,18 @@ contract MatrixTest is StrategyHarness {
     }
 
     function test_matrix_fixedFee_static() public {
-        _cell(false, false, "fixed-static");
+        _cell(false, false, "matrix-fixed-static");
     }
 
     function test_matrix_fixedFee_band() public {
-        _cell(false, true, "fixed-band");
+        _cell(false, true, "matrix-fixed-band");
     }
 
     function test_matrix_curated_static() public {
-        _cell(true, false, "curated-static");
+        _cell(true, false, "matrix-curated-static");
     }
 
     function test_matrix_curated_band() public {
-        _cell(true, true, "curated-band");
+        _cell(true, true, "matrix-curated-band");
     }
 }

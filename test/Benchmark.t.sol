@@ -14,18 +14,12 @@ contract BenchmarkTest is StrategyHarness {
         string memory j = vm.envOr("JANUS_RUN_JSON", string(""));
         if (bytes(j).length == 0) return;
         string memory id = vm.parseJsonString(j, ".id");
-        string memory hook = vm.parseJsonString(j, ".hook");
         string memory strat = vm.parseJsonString(j, ".strategy");
-        bool curated = keccak256(bytes(hook)) == keccak256("CuratedRangeHook");
-        require(curated || keccak256(bytes(hook)) == keccak256("FixedFeeHook"), "unknown hook");
-        if (curated) {
-            crBase = uint24(vm.parseJsonUint(j, ".hookArgs.baseFee"));
-            crMin = uint24(vm.parseJsonUint(j, ".hookArgs.minFee"));
-            crMax = uint24(vm.parseJsonUint(j, ".hookArgs.maxFee"));
-            crK = vm.parseJsonUint(j, ".hookArgs.kPipsPerTick");
-            crAlpha = vm.parseJsonUint(j, ".hookArgs.alphaBps");
-            crRef = vm.parseJsonUint(j, ".hookArgs.ewmaRef");
-        }
+        // ADR-020: any hook, from config — artifact, flag bits, constructor args (placeholders filled at deploy)
+        string memory artifact = vm.parseJsonString(j, ".hook.artifact");
+        uint160 flags = uint160(vm.parseJsonUint(j, ".hook.flags"));
+        bytes memory args = vm.parseJsonBytes(j, ".hook.argsHex");
+        bool setBand = vm.parseJsonBool(j, ".hook.setBandAtBench");
         anchoredRun = vm.parseJsonBool(j, ".anchored");
         budgetBps = vm.parseJsonUint(j, ".budgetBps");
         benchFrom = uint64(vm.parseJsonUint(j, ".benchFrom")); // 0 = default (event at 50% of the tape)
@@ -40,7 +34,7 @@ contract BenchmarkTest is StrategyHarness {
         } else {
             revert("unknown strategy");
         }
-        Stats memory st_ = _run(curated, s, strat, id);
+        Stats memory st_ = _runGeneric(artifact, flags, args, setBand, s, strat, id);
         assertEq(st_.settleViolations, 0, "V-01");
         assertEq(st_.bgPositionLiquidityMismatches, 0, "V-03");
 

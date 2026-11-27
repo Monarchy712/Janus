@@ -687,7 +687,7 @@ abstract contract TapeReplay is Test, TapeReader {
     // ------------------------------------------------------------------ TWIN mode (P4-T1)
 
     /// @notice Hook flag bits (HOOK_SPEC mask 0x08C0). Override for other hooks.
-    function _hookFlags() internal pure virtual returns (uint160) {
+    function _hookFlags() internal view virtual returns (uint160) {
         return 0x08C0;
     }
 

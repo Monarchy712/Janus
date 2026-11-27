@@ -1,6 +1,8 @@
 [profile.default]
 src = "src"
 test = "test"
+# ADR-020: examples/ is compiled as the Foundry script directory so configured hooks there need no harness edits
+script = "examples"
 libs = ["lib"]
 solc_version = "0.8.26"
 evm_version = "cancun"

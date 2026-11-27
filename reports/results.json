@@ -11,9 +11,22 @@
     "runs": [
       {
         "id": "fixed-static",
-        "hook": "FixedFeeHook",
-        "hookArgs": {
-          "fee": "2500"
+        "hook": {
+          "name": "FixedFeeHook",
+          "artifact": "FixedFeeHook.sol:FixedFeeHook",
+          "flags": "0x08C0",
+          "constructorArgs": {
+            "types": [
+              "address",
+              "uint24",
+              "address[]"
+            ],
+            "values": [
+              "$manager",
+              "2500",
+              "$routers"
+            ]
+          }
         },
         "strategy": "StaticRange",
         "strategyArgs": {
@@ -22,9 +35,22 @@
       },
       {
         "id": "fixed-band",
-        "hook": "FixedFeeHook",
-        "hookArgs": {
-          "fee": "2500"
+        "hook": {
+          "name": "FixedFeeHook",
+          "artifact": "FixedFeeHook.sol:FixedFeeHook",
+          "flags": "0x08C0",
+          "constructorArgs": {
+            "types": [
+              "address",
+              "uint24",
+              "address[]"
+            ],
+            "values": [
+              "$manager",
+              "2500",
+              "$routers"
+            ]
+          }
         },
         "strategy": "BandRebalance",
         "strategyArgs": {
@@ -35,14 +61,35 @@
       },
       {
         "id": "curated-static",
-        "hook": "CuratedRangeHook",
-        "hookArgs": {
-          "baseFee": "2500",
-          "minFee": "500",
-          "maxFee": "10000",
-          "kPipsPerTick": "9000",
-          "alphaBps": "1000",
-          "ewmaRef": "355669"
+        "hook": {
+          "name": "CuratedRangeHook",
+          "artifact": "CuratedRangeHook.sol:CuratedRangeHook",
+          "flags": "0x08C0",
+          "setBandAtBench": true,
+          "constructorArgs": {
+            "types": [
+              "address",
+              "address",
+              "uint24",
+              "uint24",
+              "uint24",
+              "uint256",
+              "uint256",
+              "uint256",
+              "address[]"
+            ],
+            "values": [
+              "$manager",
+              "$curator",
+              "2500",
+              "500",
+              "10000",
+              "9000",
+              "1000",
+              "355669",
+              "$routers"
+            ]
+          }
         },
         "strategy": "StaticRange",
         "strategyArgs": {
@@ -51,20 +98,67 @@
       },
       {
         "id": "curated-band",
-        "hook": "CuratedRangeHook",
-        "hookArgs": {
-          "baseFee": "2500",
-          "minFee": "500",
-          "maxFee": "10000",
-          "kPipsPerTick": "9000",
-          "alphaBps": "1000",
-          "ewmaRef": "355669"
+        "hook": {
+          "name": "CuratedRangeHook",
+          "artifact": "CuratedRangeHook.sol:CuratedRangeHook",
+          "flags": "0x08C0",
+          "setBandAtBench": true,
+          "constructorArgs": {
+            "types": [
+              "address",
+              "address",
+              "uint24",
+              "uint24",
+              "uint24",
+              "uint256",
+              "uint256",
+              "uint256",
+              "address[]"
+            ],
+            "values": [
+              "$manager",
+              "$curator",
+              "2500",
+              "500",
+              "10000",
+              "9000",
+              "1000",
+              "355669",
+              "$routers"
+            ]
+          }
         },
         "strategy": "BandRebalance",
         "strategyArgs": {
           "width": "250",
           "margin": "235",
           "cooldown": "300"
+        }
+      },
+      {
+        "id": "step-static",
+        "hook": {
+          "name": "StepFeeHook",
+          "artifact": "StepFeeHook.sol:StepFeeHook",
+          "flags": "0x0080",
+          "constructorArgs": {
+            "types": [
+              "address",
+              "int24",
+              "uint24",
+              "uint24"
+            ],
+            "values": [
+              "$manager",
+              "25800",
+              "2000",
+              "3500"
+            ]
+          }
+        },
+        "strategy": "StaticRange",
+        "strategyArgs": {
+          "width": "250"
         }
       }
     ]
@@ -540,7 +634,7 @@
         "benchFrom": "64167113",
         "budget0": "54366019553603942294",
         "budget1": "666363455880310591754",
-        "rawExportHash": "0x5ee753d2c2e991b691cfceeca6094789589fc4faa7cfaaa512b94e1eaaa4e7c0",
+        "rawExportHash": "0x200b2fedbcf39be08bacc7bf01a74624773522e88aaa621696c4ccf3b64b74d7",
         "swaps": "7478",
         "arbTrades": "1163",
         "counterfactual": true,
@@ -599,12 +693,12 @@
             "label": "EXACT"
           },
           "rebalanceGas": {
-            "value": "89578178",
+            "value": "89577302",
             "unit": "gas (local EVM)",
             "label": "EXACT"
           },
           "rebalanceCostWei": {
-            "value": "89578178000000",
+            "value": "89577302000000",
             "unit": "wei of ETH at config gasPriceWei",
             "label": "ESTIMATED"
           },
@@ -736,12 +830,12 @@
             "label": "EXACT"
           },
           "rebalanceGas": {
-            "value": "5346489",
+            "value": "5346483",
             "unit": "gas (local EVM)",
             "label": "EXACT"
           },
           "rebalanceCostWei": {
-            "value": "5346489000000",
+            "value": "5346483000000",
             "unit": "wei of ETH at config gasPriceWei",
             "label": "ESTIMATED"
           },
@@ -873,12 +967,12 @@
             "label": "EXACT"
           },
           "rebalanceGas": {
-            "value": "84231689",
+            "value": "84230819",
             "unit": "gas (local EVM)",
             "label": "EXACT"
           },
           "rebalanceCostWei": {
-            "value": "84231689000000",
+            "value": "84230819000000",
             "unit": "wei of ETH at config gasPriceWei",
             "label": "ESTIMATED"
           },
@@ -1442,7 +1536,7 @@
         "benchFrom": "64167113",
         "budget0": "54573541124657281646",
         "budget1": "663637996331843317606",
-        "rawExportHash": "0x198ec7fc129069dafd1cda2275332db824047b3b805d624083fb1d3369fbca60",
+        "rawExportHash": "0x4a8c72128e3066d2a0c9c711c72c5aef547f657801dfc90fff5ae55f100f610a",
         "swaps": "7478",
         "arbTrades": "667",
         "counterfactual": true,
@@ -1501,12 +1595,12 @@
             "label": "EXACT"
           },
           "rebalanceGas": {
-            "value": "55882592",
+            "value": "55882070",
             "unit": "gas (local EVM)",
             "label": "EXACT"
           },
           "rebalanceCostWei": {
-            "value": "55882592000000",
+            "value": "55882070000000",
             "unit": "wei of ETH at config gasPriceWei",
             "label": "ESTIMATED"
           },
@@ -1638,12 +1732,12 @@
             "label": "EXACT"
           },
           "rebalanceGas": {
-            "value": "6259517",
+            "value": "6259511",
             "unit": "gas (local EVM)",
             "label": "EXACT"
           },
           "rebalanceCostWei": {
-            "value": "6259517000000",
+            "value": "6259511000000",
             "unit": "wei of ETH at config gasPriceWei",
             "label": "ESTIMATED"
           },
@@ -1775,12 +1869,12 @@
             "label": "EXACT"
           },
           "rebalanceGas": {
-            "value": "49623075",
+            "value": "49622559",
             "unit": "gas (local EVM)",
             "label": "EXACT"
           },
           "rebalanceCostWei": {
-            "value": "49623075000000",
+            "value": "49622559000000",
             "unit": "wei of ETH at config gasPriceWei",
             "label": "ESTIMATED"
           },
@@ -1871,6 +1965,457 @@
         "arbFeesPaid": "29016532110855863538",
         "arbGrossProfit": "31299760491209104797",
         "valuedResidualWei": "231",
+        "maxAbsBlockResidualWei": "1"
+      }
+    },
+    {
+      "id": "step-static",
+      "hook": "StepFeeHook",
+      "strategy": "StaticRange",
+      "labels": {
+        "counterfactual": true,
+        "orderFlowFixed": true,
+        "anchored": true,
+        "backgroundLiquidityExogenous": true,
+        "referencePriceEndogenous": true
+      },
+      "bindings": {
+        "runId": "step-static",
+        "hookAddress": "0x4444000000000000000000000000000000000080",
+        "hookRuntimeCodehash": "0xd4c8568166ef5f5f10f8c5e450eae4f67ea04e5911cd8600765fe717589a8bf8",
+        "strategyRuntimeCodehash": "0xbe8e3d8c659ff6defa1d29d3d88104bde8303c2f442e7d9e2fcb4837f846d644",
+        "benchFrom": "64167113",
+        "budget0": "54370415483494772703",
+        "budget1": "666305719555126405178",
+        "rawExportHash": "0x5727da02408386ebac94f6adb748f3051997a9fe91b0cfccbf06b8ae9315dd4b",
+        "swaps": "7478",
+        "arbTrades": "794",
+        "counterfactual": true,
+        "anchored": true
+      },
+      "metrics": {
+        "full": {
+          "lpFees0": {
+            "value": "1319714116880635702",
+            "unit": "token0 wei (HYPE)",
+            "label": "EXACT"
+          },
+          "lpFees1": {
+            "value": "18111183864623721598",
+            "unit": "token1 wei (UNI)",
+            "label": "EXACT"
+          },
+          "lpFeesValue": {
+            "value": "35514275927352211042",
+            "unit": "token1 wei (UNI)",
+            "label": "REANCHORING"
+          },
+          "netLpPnl": {
+            "value": "27814824860910814044",
+            "unit": "token1 wei (UNI)",
+            "label": "ESTIMATED"
+          },
+          "ilVsHodl": {
+            "value": "8061537123300214067",
+            "unit": "token1 wei (UNI)",
+            "label": "ESTIMATED"
+          },
+          "lvrProxy": {
+            "value": "46040548417200076597",
+            "unit": "token1 wei (UNI)",
+            "label": "REANCHORING"
+          },
+          "hedgedLpPnl": {
+            "value": "-10526272489847865555",
+            "unit": "token1 wei (UNI)",
+            "label": "REANCHORING"
+          },
+          "timeInRangeBps": {
+            "value": "8442",
+            "unit": "bps of tape blocks",
+            "label": "EXACT"
+          },
+          "missedFeesValue": {
+            "value": "24450733444557747104",
+            "unit": "token1 wei (UNI)",
+            "label": "ESTIMATED"
+          },
+          "rebalances": {
+            "value": "0",
+            "unit": "count",
+            "label": "EXACT"
+          },
+          "rebalanceGas": {
+            "value": "0",
+            "unit": "gas (local EVM)",
+            "label": "EXACT"
+          },
+          "rebalanceCostWei": {
+            "value": "0",
+            "unit": "wei of ETH at config gasPriceWei",
+            "label": "ESTIMATED"
+          },
+          "idleShareAvgBps": {
+            "value": "0",
+            "unit": "bps of strategy value",
+            "label": "ESTIMATED"
+          },
+          "idleEnd0": {
+            "value": "54370415483",
+            "unit": "token0 wei (HYPE)",
+            "label": "EXACT"
+          },
+          "idleEnd1": {
+            "value": "666305719555",
+            "unit": "token1 wei (UNI)",
+            "label": "EXACT"
+          },
+          "swapGas": {
+            "value": "329644891",
+            "unit": "gas (local EVM)",
+            "label": "EXACT"
+          },
+          "revertsPerBlock_e6": {
+            "value": "0",
+            "unit": "reverts per 1e6 tape blocks",
+            "label": "EXACT"
+          },
+          "blocks": {
+            "value": "3338",
+            "unit": "tape blocks",
+            "label": "EXACT"
+          },
+          "markout_1b": {
+            "value": "-46444838350674572219",
+            "unit": "token1 wei (UNI)",
+            "label": "ESTIMATED"
+          },
+          "markout_10b": {
+            "value": "-43834792120530076183",
+            "unit": "token1 wei (UNI)",
+            "label": "ESTIMATED"
+          },
+          "markout_60b": {
+            "value": "-48348663214694404782",
+            "unit": "token1 wei (UNI)",
+            "label": "ESTIMATED"
+          },
+          "lvrFromHistoricalTrades": {
+            "value": "2308501766632727201",
+            "unit": "token1 wei (UNI)",
+            "label": "REANCHORING"
+          },
+          "lvrFromArbitrage": {
+            "value": "43732046650567349395",
+            "unit": "token1 wei (UNI)",
+            "label": "REANCHORING"
+          },
+          "lvrFromStrategySteps": {
+            "value": "0",
+            "unit": "token1 wei (UNI)",
+            "label": "REANCHORING"
+          },
+          "lvrDecompositionResidual": {
+            "value": "1",
+            "unit": "token1 wei (UNI), integer rounding",
+            "label": "EXACT"
+          },
+          "diag_arbProfit": {
+            "value": "12918760087988911073",
+            "unit": "token1 wei (UNI)",
+            "label": "REANCHORING"
+          },
+          "diag_arbTradeBlocks": {
+            "value": "794",
+            "unit": "count",
+            "label": "EXACT"
+          }
+        },
+        "preWithdrawal": {
+          "lpFees0": {
+            "value": "77473820334505687",
+            "unit": "token0 wei (HYPE)",
+            "label": "EXACT"
+          },
+          "lpFees1": {
+            "value": "1209705387822374136",
+            "unit": "token1 wei (UNI)",
+            "label": "EXACT"
+          },
+          "lpFeesValue": {
+            "value": "2219867496830148404",
+            "unit": "token1 wei (UNI)",
+            "label": "REANCHORING"
+          },
+          "netLpPnl": {
+            "value": "1881316459746371704",
+            "unit": "token1 wei (UNI)",
+            "label": "ESTIMATED"
+          },
+          "ilVsHodl": {
+            "value": "351202481304501024",
+            "unit": "token1 wei (UNI)",
+            "label": "ESTIMATED"
+          },
+          "lvrProxy": {
+            "value": "210978815429195495",
+            "unit": "token1 wei (UNI)",
+            "label": "REANCHORING"
+          },
+          "hedgedLpPnl": {
+            "value": "2008888681400952909",
+            "unit": "token1 wei (UNI)",
+            "label": "REANCHORING"
+          },
+          "timeInRangeBps": {
+            "value": "10000",
+            "unit": "bps of tape blocks",
+            "label": "EXACT"
+          },
+          "missedFeesValue": {
+            "value": "0",
+            "unit": "token1 wei (UNI)",
+            "label": "ESTIMATED"
+          },
+          "rebalances": {
+            "value": "0",
+            "unit": "count",
+            "label": "EXACT"
+          },
+          "rebalanceGas": {
+            "value": "0",
+            "unit": "gas (local EVM)",
+            "label": "EXACT"
+          },
+          "rebalanceCostWei": {
+            "value": "0",
+            "unit": "wei of ETH at config gasPriceWei",
+            "label": "ESTIMATED"
+          },
+          "idleShareAvgBps": {
+            "value": "0",
+            "unit": "bps of strategy value",
+            "label": "ESTIMATED"
+          },
+          "idleEnd0": {
+            "value": "54370415483",
+            "unit": "token0 wei (HYPE)",
+            "label": "EXACT"
+          },
+          "idleEnd1": {
+            "value": "666305719555",
+            "unit": "token1 wei (UNI)",
+            "label": "EXACT"
+          },
+          "swapGas": {
+            "value": "102542671",
+            "unit": "gas (local EVM)",
+            "label": "EXACT"
+          },
+          "revertsPerBlock_e6": {
+            "value": "0",
+            "unit": "reverts per 1e6 tape blocks",
+            "label": "EXACT"
+          },
+          "blocks": {
+            "value": "1063",
+            "unit": "tape blocks",
+            "label": "EXACT"
+          },
+          "markout_1b": {
+            "value": "-307157251378177656",
+            "unit": "token1 wei (UNI)",
+            "label": "ESTIMATED"
+          },
+          "markout_10b": {
+            "value": "-374502112248812856",
+            "unit": "token1 wei (UNI)",
+            "label": "ESTIMATED"
+          },
+          "markout_60b": {
+            "value": "-609159036993783761",
+            "unit": "token1 wei (UNI)",
+            "label": "ESTIMATED"
+          },
+          "lvrFromHistoricalTrades": {
+            "value": "210978815429195497",
+            "unit": "token1 wei (UNI)",
+            "label": "REANCHORING"
+          },
+          "lvrFromArbitrage": {
+            "value": "0",
+            "unit": "token1 wei (UNI)",
+            "label": "REANCHORING"
+          },
+          "lvrFromStrategySteps": {
+            "value": "0",
+            "unit": "token1 wei (UNI)",
+            "label": "REANCHORING"
+          },
+          "lvrDecompositionResidual": {
+            "value": "-2",
+            "unit": "token1 wei (UNI), integer rounding",
+            "label": "EXACT"
+          },
+          "diag_arbProfit": {
+            "value": "0",
+            "unit": "token1 wei (UNI)",
+            "label": "REANCHORING"
+          },
+          "diag_arbTradeBlocks": {
+            "value": "0",
+            "unit": "count",
+            "label": "EXACT"
+          }
+        },
+        "postWithdrawal": {
+          "lpFees0": {
+            "value": "1242240296546130015",
+            "unit": "token0 wei (HYPE)",
+            "label": "EXACT"
+          },
+          "lpFees1": {
+            "value": "16901478476801347462",
+            "unit": "token1 wei (UNI)",
+            "label": "EXACT"
+          },
+          "lpFeesValue": {
+            "value": "33294408430522062638",
+            "unit": "token1 wei (UNI)",
+            "label": "REANCHORING"
+          },
+          "netLpPnl": {
+            "value": "28365910646365271761",
+            "unit": "token1 wei (UNI)",
+            "label": "ESTIMATED"
+          },
+          "ilVsHodl": {
+            "value": "5257841126741959232",
+            "unit": "token1 wei (UNI)",
+            "label": "ESTIMATED"
+          },
+          "lvrProxy": {
+            "value": "45829569601770881102",
+            "unit": "token1 wei (UNI)",
+            "label": "REANCHORING"
+          },
+          "hedgedLpPnl": {
+            "value": "-12535161171248818464",
+            "unit": "token1 wei (UNI)",
+            "label": "REANCHORING"
+          },
+          "timeInRangeBps": {
+            "value": "7714",
+            "unit": "bps of tape blocks",
+            "label": "EXACT"
+          },
+          "missedFeesValue": {
+            "value": "24450733444557747104",
+            "unit": "token1 wei (UNI)",
+            "label": "ESTIMATED"
+          },
+          "rebalances": {
+            "value": "0",
+            "unit": "count",
+            "label": "EXACT"
+          },
+          "rebalanceGas": {
+            "value": "0",
+            "unit": "gas (local EVM)",
+            "label": "EXACT"
+          },
+          "rebalanceCostWei": {
+            "value": "0",
+            "unit": "wei of ETH at config gasPriceWei",
+            "label": "ESTIMATED"
+          },
+          "idleShareAvgBps": {
+            "value": "0",
+            "unit": "bps of strategy value",
+            "label": "ESTIMATED"
+          },
+          "idleEnd0": {
+            "value": "54370415483",
+            "unit": "token0 wei (HYPE)",
+            "label": "EXACT"
+          },
+          "idleEnd1": {
+            "value": "666305719555",
+            "unit": "token1 wei (UNI)",
+            "label": "EXACT"
+          },
+          "swapGas": {
+            "value": "227102220",
+            "unit": "gas (local EVM)",
+            "label": "EXACT"
+          },
+          "revertsPerBlock_e6": {
+            "value": "0",
+            "unit": "reverts per 1e6 tape blocks",
+            "label": "EXACT"
+          },
+          "blocks": {
+            "value": "2275",
+            "unit": "tape blocks",
+            "label": "EXACT"
+          },
+          "markout_1b": {
+            "value": "-46137681099296394563",
+            "unit": "token1 wei (UNI)",
+            "label": "ESTIMATED"
+          },
+          "markout_10b": {
+            "value": "-43460290008281263327",
+            "unit": "token1 wei (UNI)",
+            "label": "ESTIMATED"
+          },
+          "markout_60b": {
+            "value": "-47739504177700621021",
+            "unit": "token1 wei (UNI)",
+            "label": "ESTIMATED"
+          },
+          "lvrFromHistoricalTrades": {
+            "value": "2097522951203531704",
+            "unit": "token1 wei (UNI)",
+            "label": "REANCHORING"
+          },
+          "lvrFromArbitrage": {
+            "value": "43732046650567349395",
+            "unit": "token1 wei (UNI)",
+            "label": "REANCHORING"
+          },
+          "lvrFromStrategySteps": {
+            "value": "0",
+            "unit": "token1 wei (UNI)",
+            "label": "REANCHORING"
+          },
+          "lvrDecompositionResidual": {
+            "value": "3",
+            "unit": "token1 wei (UNI), integer rounding",
+            "label": "EXACT"
+          },
+          "diag_arbProfit": {
+            "value": "12918760087988911073",
+            "unit": "token1 wei (UNI)",
+            "label": "REANCHORING"
+          },
+          "diag_arbTradeBlocks": {
+            "value": "794",
+            "unit": "count",
+            "label": "EXACT"
+          }
+        }
+      },
+      "arbAccountingIdentity": {
+        "rule": "per token: arb delta + LP ex-fee change + LP owed-fee change = dust, |dust| <= 9n+3 wei; valued: LP ex-fee loss = arb net profit + fees paid",
+        "arbBlocks": "794",
+        "violations": "0",
+        "maxAbsDustWei": "3",
+        "lpExFeeLoss": "45175789994120792559",
+        "arbNetProfit": "12918760087988911258",
+        "arbFeesPaid": "32257029906131881079",
+        "arbGrossProfit": "45175789994120792337",
+        "valuedResidualWei": "222",
         "maxAbsBlockResidualWei": "1"
       }
     }
@@ -2013,7 +2558,7 @@
           "label": "EXACT"
         },
         "dRebalanceCost": {
-          "value": "-33695586",
+          "value": "-33695232",
           "unit": "gas (local EVM)",
           "label": "EXACT"
         },
@@ -2087,7 +2632,118 @@
           "label": "EXACT"
         },
         "dRebalanceCost": {
-          "value": "-34608614",
+          "value": "-34608260",
+          "unit": "gas (local EVM)",
+          "label": "EXACT"
+        },
+        "dRevertRate": {
+          "value": "0",
+          "unit": "reverts per 1e6 tape blocks",
+          "label": "EXACT"
+        }
+      }
+    },
+    {
+      "candidate": "step-static",
+      "baseline": "fixed-static",
+      "segment": "full",
+      "deltaHedgedLpPnl": {
+        "value": "974045779610857858",
+        "unit": "token1 wei (UNI)",
+        "label": "REANCHORING"
+      },
+      "decomposition": {
+        "dFees": {
+          "value": "2639565388806752921",
+          "unit": "token1 wei (UNI)",
+          "label": "REANCHORING"
+        },
+        "dLvrProxy": {
+          "value": "1665519609195895063",
+          "unit": "token1 wei (UNI)",
+          "label": "REANCHORING"
+        },
+        "dGas": {
+          "value": "-1942036",
+          "unit": "gas (local EVM, relative to baseline)",
+          "label": "EXACT"
+        },
+        "dRebalanceCost": {
+          "value": "0",
+          "unit": "gas (local EVM)",
+          "label": "EXACT"
+        },
+        "dRevertRate": {
+          "value": "0",
+          "unit": "reverts per 1e6 tape blocks",
+          "label": "EXACT"
+        }
+      }
+    },
+    {
+      "candidate": "step-static",
+      "baseline": "fixed-static",
+      "segment": "preWithdrawal",
+      "deltaHedgedLpPnl": {
+        "value": "-492048396059392896",
+        "unit": "token1 wei (UNI)",
+        "label": "REANCHORING"
+      },
+      "decomposition": {
+        "dFees": {
+          "value": "-491832303606596602",
+          "unit": "token1 wei (UNI)",
+          "label": "REANCHORING"
+        },
+        "dLvrProxy": {
+          "value": "216092452796294",
+          "unit": "token1 wei (UNI)",
+          "label": "REANCHORING"
+        },
+        "dGas": {
+          "value": "-708630",
+          "unit": "gas (local EVM, relative to baseline)",
+          "label": "EXACT"
+        },
+        "dRebalanceCost": {
+          "value": "0",
+          "unit": "gas (local EVM)",
+          "label": "EXACT"
+        },
+        "dRevertRate": {
+          "value": "0",
+          "unit": "reverts per 1e6 tape blocks",
+          "label": "EXACT"
+        }
+      }
+    },
+    {
+      "candidate": "step-static",
+      "baseline": "fixed-static",
+      "segment": "postWithdrawal",
+      "deltaHedgedLpPnl": {
+        "value": "1466094175670250754",
+        "unit": "token1 wei (UNI)",
+        "label": "REANCHORING"
+      },
+      "decomposition": {
+        "dFees": {
+          "value": "3131397692413349523",
+          "unit": "token1 wei (UNI)",
+          "label": "REANCHORING"
+        },
+        "dLvrProxy": {
+          "value": "1665303516743098769",
+          "unit": "token1 wei (UNI)",
+          "label": "REANCHORING"
+        },
+        "dGas": {
+          "value": "-1233406",
+          "unit": "gas (local EVM, relative to baseline)",
+          "label": "EXACT"
+        },
+        "dRebalanceCost": {
+          "value": "0",
           "unit": "gas (local EVM)",
           "label": "EXACT"
         },

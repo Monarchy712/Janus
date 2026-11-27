@@ -56,5 +56,7 @@ Schedule and cuts per ADR-002; see docs/DECISIONS.md.
 ## Final engineering run — Nov 28
 - [x] ADR-019 Metrics validation (LVR decomposition + arbitrage accounting identity) — owner: Claude — done: 2026-11-28 — evidence: `forge test --match-contract AnchorTest` → 9 passed (3 identity tests); `npm test` → 59 passed; real tape: 3,224 arbitrage blocks, 0 identity violations, max dust 3 wei; `forge test` → 80 passed
 
+- [x] ADR-020 Bring-your-own-hook (StepFeeHook via config only) — owner: Claude — done: 2026-11-28 — evidence: benchmark twice → canonical hash 0x30d24703…7e63 identical; step-static Δ hedged +0.974 UNI; `forge test` → 82 passed; `npm test` → 62 passed
+
 ## P8 Final validation and submission — Dec 2 (Dec 3 buffer + submission only)
 - [ ] P8 Final validation (incl. README) — owner: — started: — done: — evidence:

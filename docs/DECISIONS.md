@@ -338,3 +338,19 @@ Format (from docs/IMPLEMENTATION_PLAN.md): `## ADR-NNN Title — Date — Status
   (UNI at the historical price, full benchmark window; decomposition residuals 29–97 wei.)
 - **Explanation (curated-static vs fixed-static):** the arbitrageur's *net* profit is not LVR. LVR is the LPs' *gross* ex-fee loss = net profit + the fees the arbitrageur pays. CuratedRangeHook's higher fees widen the no-arbitrage band `[P(1−f), P/(1−f)]`, so the twin drifts further before each correction and each repricing move is larger: gross extraction rises from 43.51 to 52.12 UNI (+8.61 for all LPs; +7.99 in the strategy's arbitrage component), but the arbitrageur pays 47.03 instead of 29.40 UNI in fees, so its net profit falls from 14.12 to 5.08. The strategy's fees rise by 20.56 UNI, more than its extra LVR (+8.61), hence Δ hedged PnL +11.95. Over 90% of every strategy's LVR proxy comes from the arbitrage step; historical trades contribute 2.3–3.4 UNI.
 - **Consequences:** the decomposition and the identity report are in `results.json`, the tearsheet (`arbAccountingIdentity` per run; `lvrFrom*` metrics) and the HTML report. The benchmark fails loudly if any arbitrage block breaks the identity.
+
+## ADR-020 Bring your own hook: generic configured hooks
+- **Date:** 2026-11-28
+- **Status:** Accepted
+- **Decision:**
+  - A hook is configured entirely in `janus.config.json`: `hook: { name, artifact ("File.sol:Contract"), flags (permission bits), constructorArgs: { types, values }, setBandAtBench? }`. `name: "FixedFeeHook"` marks the baseline; every other hook is compared with the FixedFeeHook run that has the same strategy.
+  - Constructor values may use placeholders `$manager`, `$curator` (the harness), `$backgroundRouter`, `$strategyRouter`, `$routers` (= [background, strategy]). The CLI ABI-encodes the args with viem, substituting `address(uint160(uint256(keccak256("janus.placeholder.<name>"))))`; after the world's routers exist the harness (`StrategyHarness._fillPlaceholders`) replaces those words with the real addresses (ADR-003 #22). Values pinned in both languages (`cli/test/hookargs.test.ts`, `test/unit/Placeholder.t.sol`).
+  - The hook is deployed with `deployCodeTo` at `flags ^ (0x4444 << 144)`; hooks without beforeAddLiquidity (no allowlist) work unchanged. Hooks without a `currentFee()` view use the last twin swap's fee for the anchoring band (ADR-015 fallback).
+  - `foundry.toml` sets `script = "examples"` so hooks under `examples/` compile with the project (Janus has no scripts, ADR-003 #35). FixedFeeHook and CuratedRangeHook now run through the same generic path.
+  - `MatrixTest` writes `matrix-*` run ids, so `forge test` never overwrites the benchmark's raw exports (previously both wrote `fixed-static.jsonl` etc., and the files then differed from `results.json` in gas fields — the two test contracts meter the runner's code differently). The benchmark now recomputes each raw file's `keccak256(abi.encode(prev, line))` chain and fails unless it equals the hash recorded by the forge run.
+- **Evidence:**
+  - `examples/hooks/StepFeeHook.sol`: fee 2,000 below tick 25,800, 3,500 at or above; flag 0x0080 (beforeSwap only). Config only (`step-static` in `janus.config.json`); no hook-specific changes to `src/` or `test/`.
+  - `npm run janus -- benchmark` twice → identical canonical tearsheet hash `0x30d247038a960e29c28714c8453002e37f0ecbacc4f83b11d5faac2a7b277e63`, byte-identical tearsheets; step-static rawExportHash `0x5727da02…dd4b` both times; all five raw files verify against their forge-recorded hashes.
+  - step-static vs fixed-static (full window): Δ hedged LP PnL **+0.974 UNI** (ΔFees +2.640, ΔLVR proxy +1.666); arb identity: 794 arbitrage blocks, 0 violations.
+  - The FixedFeeHook/CuratedRangeHook headlines are unchanged on the generic path (+11.952, +4.407).
+  - `forge test` → 82 passed; `npm test` → 62 passed.
