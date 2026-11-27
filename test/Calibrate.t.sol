@@ -18,11 +18,19 @@ contract CalibrateTest is TapeReplay {
     function test_calibrate_hookless_exact() public {
         uint256 t0 = vm.unixTime();
         Stats memory s1 = _replayAll(Mode.CALIBRATE);
+        string memory doc1 = _calibrationDoc(s1);
         uint256 t1 = vm.unixTime();
         _resetWorld();
         Stats memory s2 = _replayAll(Mode.CALIBRATE);
+        string memory doc2 = _calibrationDoc(s2);
         uint256 t2 = vm.unixTime();
-        _writeCalibrationReport(s2, s1.rawHash, s2.rawHash, t1 - t0, t2 - t1);
+        // Step 0 determinism: the hashed document is identical across runs; runtime lives in a separate file
+        assertEq(keccak256(bytes(doc1)), keccak256(bytes(doc2)), "calibration.json content differs between runs");
+        vm.writeFile(string.concat(outDir, "/calibration.json"), doc2);
+        vm.writeFile(
+            string.concat(outDir, "/calibration-runtime.json"),
+            string.concat('{"runtimeMsRun1":"', vm.toString(t1 - t0), '","runtimeMsRun2":"', vm.toString(t2 - t1), '"}')
+        );
 
         emit log_named_uint("events", s2.events);
         emit log_named_uint("swaps", s2.swaps);
@@ -46,10 +54,10 @@ contract CalibrateTest is TapeReplay {
         assertEq(s1.rawHash, s2.rawHash, "deterministic");
     }
 
-    /// ADR-003 #21
-    function _writeCalibrationReport(Stats memory s, bytes32 h1, bytes32 h2, uint256 ms1, uint256 ms2) internal {
-        string memory j = string.concat(
-            '{"schema":"janus.calibration/0.1","tape":"', tapeDir, '","poolId":"', vm.toString(PoolId.unwrap(poolId)),
+    /// ADR-003 #21. Only run-independent content: no wall-clock time, no machine paths (tape name, not tape dir).
+    function _calibrationDoc(Stats memory s) internal view returns (string memory j) {
+        j = string.concat(
+            '{"schema":"janus.calibration/0.2","tape":"', _tapeName(), '","poolId":"', vm.toString(PoolId.unwrap(poolId)),
             '","events":"', vm.toString(s.events), '","swaps":"', vm.toString(s.swaps), '","modeHistogram":{'
         );
         for (uint8 i; i < 5; ++i) {
@@ -81,10 +89,6 @@ contract CalibrateTest is TapeReplay {
             j, '],"checkpointsInTape":"', vm.toString(cpBlocks.length), '","checkpointsCompared":"', vm.toString(s.checkpoints),
             '","checkpointMismatches":"', vm.toString(s.checkpointMismatches), '","settleViolations":"', vm.toString(s.settleViolations)
         );
-        j = string.concat(
-            j, '","rawHashRun1":"', vm.toString(h1), '","rawHashRun2":"', vm.toString(h2), '","deterministic":',
-            h1 == h2 ? "true" : "false", ',"runtimeMsRun1":"', vm.toString(ms1), '","runtimeMsRun2":"', vm.toString(ms2), '"}'
-        );
-        vm.writeFile(string.concat(outDir, "/calibration.json"), j);
+        j = string.concat(j, '","rawHash":"', vm.toString(s.rawHash), '","runsCompared":"2"}');
     }
 }

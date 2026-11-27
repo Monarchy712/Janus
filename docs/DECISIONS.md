@@ -204,3 +204,10 @@ Format (from docs/IMPLEMENTATION_PLAN.md): `## ADR-NNN Title — Date — Status
   - Parallel test suites: `TwinTest` calibrates in-process (no report files) before the twin run, and calibration rewrites `swaps.jsonl` only when its content changes, so suites running concurrently never read a truncated file.
 - **Evidence (file@commit):** `test/unit/DynamicFee.t.sol`, `test/unit/FixedFeeHook.t.sol`, `test/Twin.t.sol`, `test/unit/SelfReplay.t.sol` (`test_I07_D02_*`).
 - **Consequences:** D-02 holds with the documented `slot0.lpFee` difference. The headline comparison (METRICS_SPEC) is unaffected: it uses swap outputs, fee growth and gas, not the stored LP fee.
+
+## ADR-011 Determinism rule for hashed and compared outputs
+- **Date:** 2026-11-27
+- **Status:** Accepted (user decision, 2026-11-27)
+- **Decision:** Anything hashed or compared for reproducibility (raw hashes, calibration results, raw exports, future tearsheets) excludes wall-clock runtime, run timestamps and machine-specific paths. Runtime goes to a separate, non-hashed, gitignored file (`*-runtime.json`). Documents name the tape by its directory name (`_tapeName()`), never the full `JANUS_TAPE_DIR` path. Block timestamps from the tape are historical data, not run time, and may be hashed.
+- **Evidence:** `test/Calibrate.t.sol` builds `calibration.json` separately from each of two runs and asserts byte equality (`[PASS] test_calibrate_hookless_exact()`); two separate invocations wrote byte-identical files (sha256 `b23ca94f…0f17`); `calibration-runtime.json` is ignored (`reports/**/*-runtime.json`). Raw hash unchanged: `0x2191f069…a311`.
+- **Consequences:** Raw exports (P6-T1) follow the same rule.

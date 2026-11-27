@@ -13,3 +13,4 @@ dist/
 .env.*
 !.env.example
 reports/calibration/fixture/
+reports/**/*-runtime.json
