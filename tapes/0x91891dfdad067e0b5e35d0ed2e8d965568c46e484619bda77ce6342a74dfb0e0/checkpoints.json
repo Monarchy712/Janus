@@ -1,0 +1,1230 @@
+[
+ {
+  "block": "64031015",
+  "afterEventIndex": "499",
+  "slot0": {
+   "sqrtPriceX96": "286230918700100226727484696363",
+   "tick": "25690",
+   "protocolFee": "0",
+   "lpFee": "2500"
+  },
+  "liquidity": "32549966677647062146675",
+  "fg0": "2699284266186531751063438471356279",
+  "fg1": "15032447347045600769647018166906439",
+  "ticks": [
+   {
+    "tick": "25300",
+    "liquidityGross": "0",
+    "liquidityNet": "0",
+    "feeGrowthOutside0X128": "0",
+    "feeGrowthOutside1X128": "0"
+   },
+   {
+    "tick": "25500",
+    "liquidityGross": "32549966677647062146675",
+    "liquidityNet": "32549966677647062146675",
+    "feeGrowthOutside0X128": "169674857246867220937558812004164",
+    "feeGrowthOutside1X128": "0"
+   },
+   {
+    "tick": "26150",
+    "liquidityGross": "32549966677647062146675",
+    "liquidityNet": "-32549966677647062146675",
+    "feeGrowthOutside0X128": "0",
+    "feeGrowthOutside1X128": "0"
+   },
+   {
+    "tick": "26300",
+    "liquidityGross": "0",
+    "liquidityNet": "0",
+    "feeGrowthOutside0X128": "0",
+    "feeGrowthOutside1X128": "0"
+   }
+  ],
+  "bitmap": [
+   {
+    "word": "3",
+    "bitmap": "7237005577332262213973186563042994240829374041602535252466099000494570602496"
+   },
+   {
+    "word": "4",
+    "bitmap": "4194304"
+   }
+  ],
+  "positions": [
+   {
+    "owner": "0x4529a01c7a0410167c5740c487a8de60232617bf",
+    "tickLower": "25500",
+    "tickUpper": "26150",
+    "salt": "0x000000000000000000000000000000000000000000000000000000000025f92b",
+    "liquidity": "32549966677647062146675",
+    "feeGrowthInside0LastX128": "0",
+    "feeGrowthInside1LastX128": "0"
+   }
+  ]
+ },
+ {
+  "block": "64048639",
+  "afterEventIndex": "999",
+  "slot0": {
+   "sqrtPriceX96": "284390807941835853353142416740",
+   "tick": "25561",
+   "protocolFee": "0",
+   "lpFee": "2500"
+  },
+  "liquidity": "32549966677647062146675",
+  "fg0": "5031801022631914002917445701736766",
+  "fg1": "25576476476773960781231358437308125",
+  "ticks": [
+   {
+    "tick": "25300",
+    "liquidityGross": "0",
+    "liquidityNet": "0",
+    "feeGrowthOutside0X128": "0",
+    "feeGrowthOutside1X128": "0"
+   },
+   {
+    "tick": "25500",
+    "liquidityGross": "32549966677647062146675",
+    "liquidityNet": "32549966677647062146675",
+    "feeGrowthOutside0X128": "169674857246867220937558812004164",
+    "feeGrowthOutside1X128": "0"
+   },
+   {
+    "tick": "26150",
+    "liquidityGross": "32549966677647062146675",
+    "liquidityNet": "-32549966677647062146675",
+    "feeGrowthOutside0X128": "0",
+    "feeGrowthOutside1X128": "0"
+   },
+   {
+    "tick": "26300",
+    "liquidityGross": "0",
+    "liquidityNet": "0",
+    "feeGrowthOutside0X128": "0",
+    "feeGrowthOutside1X128": "0"
+   }
+  ],
+  "bitmap": [
+   {
+    "word": "3",
+    "bitmap": "7237005577332262213973186563042994240829374041602535252466099000494570602496"
+   },
+   {
+    "word": "4",
+    "bitmap": "4194304"
+   }
+  ],
+  "positions": [
+   {
+    "owner": "0x4529a01c7a0410167c5740c487a8de60232617bf",
+    "tickLower": "25500",
+    "tickUpper": "26150",
+    "salt": "0x000000000000000000000000000000000000000000000000000000000025f92b",
+    "liquidity": "32549966677647062146675",
+    "feeGrowthInside0LastX128": "0",
+    "feeGrowthInside1LastX128": "0"
+   }
+  ]
+ },
+ {
+  "block": "64080769",
+  "afterEventIndex": "1499",
+  "slot0": {
+   "sqrtPriceX96": "285824360320868268511145548003",
+   "tick": "25662",
+   "protocolFee": "0",
+   "lpFee": "2500"
+  },
+  "liquidity": "32549966677647062146675",
+  "fg0": "7487718969533143078084315823468690",
+  "fg1": "72611521484049380012712685043117893",
+  "ticks": [
+   {
+    "tick": "25300",
+    "liquidityGross": "0",
+    "liquidityNet": "0",
+    "feeGrowthOutside0X128": "0",
+    "feeGrowthOutside1X128": "0"
+   },
+   {
+    "tick": "25500",
+    "liquidityGross": "32549966677647062146675",
+    "liquidityNet": "32549966677647062146675",
+    "feeGrowthOutside0X128": "169674857246867220937558812004164",
+    "feeGrowthOutside1X128": "0"
+   },
+   {
+    "tick": "26150",
+    "liquidityGross": "32549966677647062146675",
+    "liquidityNet": "-32549966677647062146675",
+    "feeGrowthOutside0X128": "0",
+    "feeGrowthOutside1X128": "0"
+   },
+   {
+    "tick": "26300",
+    "liquidityGross": "0",
+    "liquidityNet": "0",
+    "feeGrowthOutside0X128": "0",
+    "feeGrowthOutside1X128": "0"
+   }
+  ],
+  "bitmap": [
+   {
+    "word": "3",
+    "bitmap": "7237005577332262213973186563042994240829374041602535252466099000494570602496"
+   },
+   {
+    "word": "4",
+    "bitmap": "4194304"
+   }
+  ],
+  "positions": [
+   {
+    "owner": "0x4529a01c7a0410167c5740c487a8de60232617bf",
+    "tickLower": "25500",
+    "tickUpper": "26150",
+    "salt": "0x000000000000000000000000000000000000000000000000000000000025f92b",
+    "liquidity": "32549966677647062146675",
+    "feeGrowthInside0LastX128": "0",
+    "feeGrowthInside1LastX128": "0"
+   }
+  ]
+ },
+ {
+  "block": "64099836",
+  "afterEventIndex": "1999",
+  "slot0": {
+   "sqrtPriceX96": "285447110508749204592216716055",
+   "tick": "25635",
+   "protocolFee": "0",
+   "lpFee": "2500"
+  },
+  "liquidity": "32549966677647062146675",
+  "fg0": "8432260985772429894921610814422727",
+  "fg1": "80797718900177778111873059836323620",
+  "ticks": [
+   {
+    "tick": "25300",
+    "liquidityGross": "0",
+    "liquidityNet": "0",
+    "feeGrowthOutside0X128": "0",
+    "feeGrowthOutside1X128": "0"
+   },
+   {
+    "tick": "25500",
+    "liquidityGross": "32549966677647062146675",
+    "liquidityNet": "32549966677647062146675",
+    "feeGrowthOutside0X128": "169674857246867220937558812004164",
+    "feeGrowthOutside1X128": "0"
+   },
+   {
+    "tick": "26150",
+    "liquidityGross": "32549966677647062146675",
+    "liquidityNet": "-32549966677647062146675",
+    "feeGrowthOutside0X128": "0",
+    "feeGrowthOutside1X128": "0"
+   },
+   {
+    "tick": "26300",
+    "liquidityGross": "0",
+    "liquidityNet": "0",
+    "feeGrowthOutside0X128": "0",
+    "feeGrowthOutside1X128": "0"
+   }
+  ],
+  "bitmap": [
+   {
+    "word": "3",
+    "bitmap": "7237005577332262213973186563042994240829374041602535252466099000494570602496"
+   },
+   {
+    "word": "4",
+    "bitmap": "4194304"
+   }
+  ],
+  "positions": [
+   {
+    "owner": "0x4529a01c7a0410167c5740c487a8de60232617bf",
+    "tickLower": "25500",
+    "tickUpper": "26150",
+    "salt": "0x000000000000000000000000000000000000000000000000000000000025f92b",
+    "liquidity": "32549966677647062146675",
+    "feeGrowthInside0LastX128": "0",
+    "feeGrowthInside1LastX128": "0"
+   }
+  ]
+ },
+ {
+  "block": "64117147",
+  "afterEventIndex": "2499",
+  "slot0": {
+   "sqrtPriceX96": "289475287443798415612168150685",
+   "tick": "25916",
+   "protocolFee": "0",
+   "lpFee": "2500"
+  },
+  "liquidity": "32549966677647062146675",
+  "fg0": "8432260985772429894921610814422727",
+  "fg1": "124158340951651157836654074057386531",
+  "ticks": [
+   {
+    "tick": "25300",
+    "liquidityGross": "0",
+    "liquidityNet": "0",
+    "feeGrowthOutside0X128": "0",
+    "feeGrowthOutside1X128": "0"
+   },
+   {
+    "tick": "25500",
+    "liquidityGross": "32549966677647062146675",
+    "liquidityNet": "32549966677647062146675",
+    "feeGrowthOutside0X128": "169674857246867220937558812004164",
+    "feeGrowthOutside1X128": "0"
+   },
+   {
+    "tick": "26150",
+    "liquidityGross": "32549966677647062146675",
+    "liquidityNet": "-32549966677647062146675",
+    "feeGrowthOutside0X128": "0",
+    "feeGrowthOutside1X128": "0"
+   },
+   {
+    "tick": "26300",
+    "liquidityGross": "0",
+    "liquidityNet": "0",
+    "feeGrowthOutside0X128": "0",
+    "feeGrowthOutside1X128": "0"
+   }
+  ],
+  "bitmap": [
+   {
+    "word": "3",
+    "bitmap": "7237005577332262213973186563042994240829374041602535252466099000494570602496"
+   },
+   {
+    "word": "4",
+    "bitmap": "4194304"
+   }
+  ],
+  "positions": [
+   {
+    "owner": "0x4529a01c7a0410167c5740c487a8de60232617bf",
+    "tickLower": "25500",
+    "tickUpper": "26150",
+    "salt": "0x000000000000000000000000000000000000000000000000000000000025f92b",
+    "liquidity": "32549966677647062146675",
+    "feeGrowthInside0LastX128": "0",
+    "feeGrowthInside1LastX128": "0"
+   }
+  ]
+ },
+ {
+  "block": "64146186",
+  "afterEventIndex": "2999",
+  "slot0": {
+   "sqrtPriceX96": "289802561293701746951613027758",
+   "tick": "25938",
+   "protocolFee": "0",
+   "lpFee": "2500"
+  },
+  "liquidity": "146066703918264466838775",
+  "fg0": "10382244714195036262892012930689974",
+  "fg1": "153911423254231725542873104977398639",
+  "ticks": [
+   {
+    "tick": "25300",
+    "liquidityGross": "0",
+    "liquidityNet": "0",
+    "feeGrowthOutside0X128": "0",
+    "feeGrowthOutside1X128": "0"
+   },
+   {
+    "tick": "25500",
+    "liquidityGross": "146066703918264466838775",
+    "liquidityNet": "146066703918264466838775",
+    "feeGrowthOutside0X128": "169674857246867220937558812004164",
+    "feeGrowthOutside1X128": "0"
+   },
+   {
+    "tick": "26150",
+    "liquidityGross": "146066703918264466838775",
+    "liquidityNet": "-146066703918264466838775",
+    "feeGrowthOutside0X128": "0",
+    "feeGrowthOutside1X128": "0"
+   },
+   {
+    "tick": "26300",
+    "liquidityGross": "0",
+    "liquidityNet": "0",
+    "feeGrowthOutside0X128": "0",
+    "feeGrowthOutside1X128": "0"
+   }
+  ],
+  "bitmap": [
+   {
+    "word": "3",
+    "bitmap": "7237005577332262213973186563042994240829374041602535252466099000494570602496"
+   },
+   {
+    "word": "4",
+    "bitmap": "4194304"
+   }
+  ],
+  "positions": [
+   {
+    "owner": "0x4529a01c7a0410167c5740c487a8de60232617bf",
+    "tickLower": "25500",
+    "tickUpper": "26150",
+    "salt": "0x000000000000000000000000000000000000000000000000000000000025f92b",
+    "liquidity": "146066703918264466838775",
+    "feeGrowthInside0LastX128": "10129705937775383843789017111103567",
+    "feeGrowthInside1LastX128": "150519786685106672697892218071660234"
+   }
+  ]
+ },
+ {
+  "block": "64156142",
+  "afterEventIndex": "3501",
+  "slot0": {
+   "sqrtPriceX96": "287566941767136821100026919534",
+   "tick": "25783",
+   "protocolFee": "0",
+   "lpFee": "2500"
+  },
+  "liquidity": "146066703918264466838775",
+  "fg0": "12194848359249885659276659170686592",
+  "fg1": "153911423254231725542873104977398639",
+  "ticks": [
+   {
+    "tick": "25300",
+    "liquidityGross": "0",
+    "liquidityNet": "0",
+    "feeGrowthOutside0X128": "0",
+    "feeGrowthOutside1X128": "0"
+   },
+   {
+    "tick": "25500",
+    "liquidityGross": "146066703918264466838775",
+    "liquidityNet": "146066703918264466838775",
+    "feeGrowthOutside0X128": "169674857246867220937558812004164",
+    "feeGrowthOutside1X128": "0"
+   },
+   {
+    "tick": "26150",
+    "liquidityGross": "146066703918264466838775",
+    "liquidityNet": "-146066703918264466838775",
+    "feeGrowthOutside0X128": "0",
+    "feeGrowthOutside1X128": "0"
+   },
+   {
+    "tick": "26300",
+    "liquidityGross": "0",
+    "liquidityNet": "0",
+    "feeGrowthOutside0X128": "0",
+    "feeGrowthOutside1X128": "0"
+   }
+  ],
+  "bitmap": [
+   {
+    "word": "3",
+    "bitmap": "7237005577332262213973186563042994240829374041602535252466099000494570602496"
+   },
+   {
+    "word": "4",
+    "bitmap": "4194304"
+   }
+  ],
+  "positions": [
+   {
+    "owner": "0x4529a01c7a0410167c5740c487a8de60232617bf",
+    "tickLower": "25500",
+    "tickUpper": "26150",
+    "salt": "0x000000000000000000000000000000000000000000000000000000000025f92b",
+    "liquidity": "146066703918264466838775",
+    "feeGrowthInside0LastX128": "10129705937775383843789017111103567",
+    "feeGrowthInside1LastX128": "150519786685106672697892218071660234"
+   }
+  ]
+ },
+ {
+  "block": "64172174",
+  "afterEventIndex": "3999",
+  "slot0": {
+   "sqrtPriceX96": "286109243498071509562299010626",
+   "tick": "25682",
+   "protocolFee": "0",
+   "lpFee": "2500"
+  },
+  "liquidity": "146066703918264466838775",
+  "fg0": "13617885899211714468616640896264981",
+  "fg1": "156884049865467865989186557444739078",
+  "ticks": [
+   {
+    "tick": "25300",
+    "liquidityGross": "0",
+    "liquidityNet": "0",
+    "feeGrowthOutside0X128": "0",
+    "feeGrowthOutside1X128": "0"
+   },
+   {
+    "tick": "25500",
+    "liquidityGross": "146066703918264466838775",
+    "liquidityNet": "146066703918264466838775",
+    "feeGrowthOutside0X128": "169674857246867220937558812004164",
+    "feeGrowthOutside1X128": "0"
+   },
+   {
+    "tick": "26150",
+    "liquidityGross": "146066703918264466838775",
+    "liquidityNet": "-146066703918264466838775",
+    "feeGrowthOutside0X128": "0",
+    "feeGrowthOutside1X128": "0"
+   },
+   {
+    "tick": "26300",
+    "liquidityGross": "0",
+    "liquidityNet": "0",
+    "feeGrowthOutside0X128": "0",
+    "feeGrowthOutside1X128": "0"
+   }
+  ],
+  "bitmap": [
+   {
+    "word": "3",
+    "bitmap": "7237005577332262213973186563042994240829374041602535252466099000494570602496"
+   },
+   {
+    "word": "4",
+    "bitmap": "4194304"
+   }
+  ],
+  "positions": [
+   {
+    "owner": "0x4529a01c7a0410167c5740c487a8de60232617bf",
+    "tickLower": "25500",
+    "tickUpper": "26150",
+    "salt": "0x000000000000000000000000000000000000000000000000000000000025f92b",
+    "liquidity": "146066703918264466838775",
+    "feeGrowthInside0LastX128": "10129705937775383843789017111103567",
+    "feeGrowthInside1LastX128": "150519786685106672697892218071660234"
+   }
+  ]
+ },
+ {
+  "block": "64187104",
+  "afterEventIndex": "4499",
+  "slot0": {
+   "sqrtPriceX96": "284773108587126885321071835068",
+   "tick": "25588",
+   "protocolFee": "0",
+   "lpFee": "2500"
+  },
+  "liquidity": "147405358079092202503824",
+  "fg0": "14905989658112093599579798340272250",
+  "fg1": "159212199481670255221433066024609204",
+  "ticks": [
+   {
+    "tick": "25300",
+    "liquidityGross": "0",
+    "liquidityNet": "0",
+    "feeGrowthOutside0X128": "0",
+    "feeGrowthOutside1X128": "0"
+   },
+   {
+    "tick": "25500",
+    "liquidityGross": "146066703918264466838775",
+    "liquidityNet": "146066703918264466838775",
+    "feeGrowthOutside0X128": "169674857246867220937558812004164",
+    "feeGrowthOutside1X128": "0"
+   },
+   {
+    "tick": "25575",
+    "liquidityGross": "1338654160827735665049",
+    "liquidityNet": "1338654160827735665049",
+    "feeGrowthOutside0X128": "14905989658112093599579798340272250",
+    "feeGrowthOutside1X128": "158251395641448422458564853967494082"
+   },
+   {
+    "tick": "25600",
+    "liquidityGross": "0",
+    "liquidityNet": "0",
+    "feeGrowthOutside0X128": "0",
+    "feeGrowthOutside1X128": "0"
+   },
+   {
+    "tick": "26025",
+    "liquidityGross": "1338654160827735665049",
+    "liquidityNet": "-1338654160827735665049",
+    "feeGrowthOutside0X128": "0",
+    "feeGrowthOutside1X128": "0"
+   },
+   {
+    "tick": "26150",
+    "liquidityGross": "146066703918264466838775",
+    "liquidityNet": "-146066703918264466838775",
+    "feeGrowthOutside0X128": "0",
+    "feeGrowthOutside1X128": "0"
+   },
+   {
+    "tick": "26300",
+    "liquidityGross": "0",
+    "liquidityNet": "0",
+    "feeGrowthOutside0X128": "0",
+    "feeGrowthOutside1X128": "0"
+   }
+  ],
+  "bitmap": [
+   {
+    "word": "3",
+    "bitmap": "65133050195990359925758679067386948167464366374422817272194891004451135422464"
+   },
+   {
+    "word": "4",
+    "bitmap": "4325376"
+   }
+  ],
+  "positions": [
+   {
+    "owner": "0x4529a01c7a0410167c5740c487a8de60232617bf",
+    "tickLower": "25500",
+    "tickUpper": "26150",
+    "salt": "0x000000000000000000000000000000000000000000000000000000000025f92b",
+    "liquidity": "146066703918264466838775",
+    "feeGrowthInside0LastX128": "10129705937775383843789017111103567",
+    "feeGrowthInside1LastX128": "150519786685106672697892218071660234"
+   },
+   {
+    "owner": "0x4529a01c7a0410167c5740c487a8de60232617bf",
+    "tickLower": "25575",
+    "tickUpper": "26025",
+    "salt": "0x000000000000000000000000000000000000000000000000000000000025fc90",
+    "liquidity": "1338654160827735665049",
+    "feeGrowthInside0LastX128": "0",
+    "feeGrowthInside1LastX128": "0"
+   }
+  ]
+ },
+ {
+  "block": "64206667",
+  "afterEventIndex": "5001",
+  "slot0": {
+   "sqrtPriceX96": "287503280369016729281302534596",
+   "tick": "25779",
+   "protocolFee": "0",
+   "lpFee": "2500"
+  },
+  "liquidity": "146066703918264466838775",
+  "fg0": "14971582967145957720787276906833289",
+  "fg1": "189452153782595916670775106487614125",
+  "ticks": [
+   {
+    "tick": "25300",
+    "liquidityGross": "0",
+    "liquidityNet": "0",
+    "feeGrowthOutside0X128": "0",
+    "feeGrowthOutside1X128": "0"
+   },
+   {
+    "tick": "25500",
+    "liquidityGross": "146066703918264466838775",
+    "liquidityNet": "146066703918264466838775",
+    "feeGrowthOutside0X128": "169674857246867220937558812004164",
+    "feeGrowthOutside1X128": "0"
+   },
+   {
+    "tick": "25575",
+    "liquidityGross": "0",
+    "liquidityNet": "0",
+    "feeGrowthOutside0X128": "0",
+    "feeGrowthOutside1X128": "0"
+   },
+   {
+    "tick": "25600",
+    "liquidityGross": "0",
+    "liquidityNet": "0",
+    "feeGrowthOutside0X128": "0",
+    "feeGrowthOutside1X128": "0"
+   },
+   {
+    "tick": "25750",
+    "liquidityGross": "0",
+    "liquidityNet": "0",
+    "feeGrowthOutside0X128": "0",
+    "feeGrowthOutside1X128": "0"
+   },
+   {
+    "tick": "26025",
+    "liquidityGross": "0",
+    "liquidityNet": "0",
+    "feeGrowthOutside0X128": "0",
+    "feeGrowthOutside1X128": "0"
+   },
+   {
+    "tick": "26150",
+    "liquidityGross": "146066703918264466838775",
+    "liquidityNet": "-146066703918264466838775",
+    "feeGrowthOutside0X128": "0",
+    "feeGrowthOutside1X128": "0"
+   },
+   {
+    "tick": "26300",
+    "liquidityGross": "0",
+    "liquidityNet": "0",
+    "feeGrowthOutside0X128": "0",
+    "feeGrowthOutside1X128": "0"
+   }
+  ],
+  "bitmap": [
+   {
+    "word": "3",
+    "bitmap": "7237005577332262213973186563042994240829374041602535252466099000494570602496"
+   },
+   {
+    "word": "4",
+    "bitmap": "4194304"
+   }
+  ],
+  "positions": [
+   {
+    "owner": "0x4529a01c7a0410167c5740c487a8de60232617bf",
+    "tickLower": "25500",
+    "tickUpper": "26150",
+    "salt": "0x000000000000000000000000000000000000000000000000000000000025f92b",
+    "liquidity": "146066703918264466838775",
+    "feeGrowthInside0LastX128": "10129705937775383843789017111103567",
+    "feeGrowthInside1LastX128": "150519786685106672697892218071660234"
+   }
+  ]
+ },
+ {
+  "block": "64362922",
+  "afterEventIndex": "5499",
+  "slot0": {
+   "sqrtPriceX96": "295107778382195712127677042065",
+   "tick": "26301",
+   "protocolFee": "0",
+   "lpFee": "2500"
+  },
+  "liquidity": "462589007367287430319",
+  "fg0": "19935370369218974588903141921582896",
+  "fg1": "336940067591001799023941878674135523",
+  "ticks": [
+   {
+    "tick": "25300",
+    "liquidityGross": "0",
+    "liquidityNet": "0",
+    "feeGrowthOutside0X128": "0",
+    "feeGrowthOutside1X128": "0"
+   },
+   {
+    "tick": "25500",
+    "liquidityGross": "0",
+    "liquidityNet": "0",
+    "feeGrowthOutside0X128": "0",
+    "feeGrowthOutside1X128": "0"
+   },
+   {
+    "tick": "25575",
+    "liquidityGross": "0",
+    "liquidityNet": "0",
+    "feeGrowthOutside0X128": "0",
+    "feeGrowthOutside1X128": "0"
+   },
+   {
+    "tick": "25600",
+    "liquidityGross": "0",
+    "liquidityNet": "0",
+    "feeGrowthOutside0X128": "0",
+    "feeGrowthOutside1X128": "0"
+   },
+   {
+    "tick": "25650",
+    "liquidityGross": "462589007367287430319",
+    "liquidityNet": "462589007367287430319",
+    "feeGrowthOutside0X128": "15138037635680334148320424956559351",
+    "feeGrowthOutside1X128": "195626651698654032835512683086953332"
+   },
+   {
+    "tick": "25750",
+    "liquidityGross": "0",
+    "liquidityNet": "0",
+    "feeGrowthOutside0X128": "0",
+    "feeGrowthOutside1X128": "0"
+   },
+   {
+    "tick": "26025",
+    "liquidityGross": "0",
+    "liquidityNet": "0",
+    "feeGrowthOutside0X128": "0",
+    "feeGrowthOutside1X128": "0"
+   },
+   {
+    "tick": "26150",
+    "liquidityGross": "0",
+    "liquidityNet": "0",
+    "feeGrowthOutside0X128": "0",
+    "feeGrowthOutside1X128": "0"
+   },
+   {
+    "tick": "26300",
+    "liquidityGross": "0",
+    "liquidityNet": "0",
+    "feeGrowthOutside0X128": "0",
+    "feeGrowthOutside1X128": "0"
+   },
+   {
+    "tick": "26400",
+    "liquidityGross": "462589007367287430319",
+    "liquidityNet": "-462589007367287430319",
+    "feeGrowthOutside0X128": "0",
+    "feeGrowthOutside1X128": "0"
+   }
+  ],
+  "bitmap": [
+   {
+    "word": "3",
+    "bitmap": "0"
+   },
+   {
+    "word": "4",
+    "bitmap": "4294967300"
+   }
+  ],
+  "positions": [
+   {
+    "owner": "0x4529a01c7a0410167c5740c487a8de60232617bf",
+    "tickLower": "25650",
+    "tickUpper": "26400",
+    "salt": "0x000000000000000000000000000000000000000000000000000000000025fda0",
+    "liquidity": "462589007367287430319",
+    "feeGrowthInside0LastX128": "3678580636948169118998149192503793",
+    "feeGrowthInside1LastX128": "24289386631093552060907455401525233"
+   }
+  ]
+ },
+ {
+  "block": "64453723",
+  "afterEventIndex": "5999",
+  "slot0": {
+   "sqrtPriceX96": "294347405564173629753052481226",
+   "tick": "26249",
+   "protocolFee": "0",
+   "lpFee": "2500"
+  },
+  "liquidity": "462589007367287430319",
+  "fg0": "33333320329647524465880473563025948",
+  "fg1": "511223492421992241572820272459298434",
+  "ticks": [
+   {
+    "tick": "25300",
+    "liquidityGross": "0",
+    "liquidityNet": "0",
+    "feeGrowthOutside0X128": "0",
+    "feeGrowthOutside1X128": "0"
+   },
+   {
+    "tick": "25500",
+    "liquidityGross": "0",
+    "liquidityNet": "0",
+    "feeGrowthOutside0X128": "0",
+    "feeGrowthOutside1X128": "0"
+   },
+   {
+    "tick": "25575",
+    "liquidityGross": "0",
+    "liquidityNet": "0",
+    "feeGrowthOutside0X128": "0",
+    "feeGrowthOutside1X128": "0"
+   },
+   {
+    "tick": "25600",
+    "liquidityGross": "0",
+    "liquidityNet": "0",
+    "feeGrowthOutside0X128": "0",
+    "feeGrowthOutside1X128": "0"
+   },
+   {
+    "tick": "25650",
+    "liquidityGross": "462589007367287430319",
+    "liquidityNet": "462589007367287430319",
+    "feeGrowthOutside0X128": "15138037635680334148320424956559351",
+    "feeGrowthOutside1X128": "195626651698654032835512683086953332"
+   },
+   {
+    "tick": "25750",
+    "liquidityGross": "0",
+    "liquidityNet": "0",
+    "feeGrowthOutside0X128": "0",
+    "feeGrowthOutside1X128": "0"
+   },
+   {
+    "tick": "26025",
+    "liquidityGross": "0",
+    "liquidityNet": "0",
+    "feeGrowthOutside0X128": "0",
+    "feeGrowthOutside1X128": "0"
+   },
+   {
+    "tick": "26150",
+    "liquidityGross": "0",
+    "liquidityNet": "0",
+    "feeGrowthOutside0X128": "0",
+    "feeGrowthOutside1X128": "0"
+   },
+   {
+    "tick": "26300",
+    "liquidityGross": "0",
+    "liquidityNet": "0",
+    "feeGrowthOutside0X128": "0",
+    "feeGrowthOutside1X128": "0"
+   },
+   {
+    "tick": "26400",
+    "liquidityGross": "462589007367287430319",
+    "liquidityNet": "-462589007367287430319",
+    "feeGrowthOutside0X128": "0",
+    "feeGrowthOutside1X128": "0"
+   }
+  ],
+  "bitmap": [
+   {
+    "word": "3",
+    "bitmap": "0"
+   },
+   {
+    "word": "4",
+    "bitmap": "4294967300"
+   }
+  ],
+  "positions": [
+   {
+    "owner": "0x4529a01c7a0410167c5740c487a8de60232617bf",
+    "tickLower": "25650",
+    "tickUpper": "26400",
+    "salt": "0x000000000000000000000000000000000000000000000000000000000025fda0",
+    "liquidity": "462589007367287430319",
+    "feeGrowthInside0LastX128": "3678580636948169118998149192503793",
+    "feeGrowthInside1LastX128": "24289386631093552060907455401525233"
+   }
+  ]
+ },
+ {
+  "block": "64628116",
+  "afterEventIndex": "6499",
+  "slot0": {
+   "sqrtPriceX96": "289316279436684462380011498693",
+   "tick": "25905",
+   "protocolFee": "0",
+   "lpFee": "2500"
+  },
+  "liquidity": "462589007367287430319",
+  "fg0": "51097000891793426879632266391235020",
+  "fg1": "694985333239433686749381504428410939",
+  "ticks": [
+   {
+    "tick": "25300",
+    "liquidityGross": "0",
+    "liquidityNet": "0",
+    "feeGrowthOutside0X128": "0",
+    "feeGrowthOutside1X128": "0"
+   },
+   {
+    "tick": "25500",
+    "liquidityGross": "0",
+    "liquidityNet": "0",
+    "feeGrowthOutside0X128": "0",
+    "feeGrowthOutside1X128": "0"
+   },
+   {
+    "tick": "25575",
+    "liquidityGross": "0",
+    "liquidityNet": "0",
+    "feeGrowthOutside0X128": "0",
+    "feeGrowthOutside1X128": "0"
+   },
+   {
+    "tick": "25600",
+    "liquidityGross": "0",
+    "liquidityNet": "0",
+    "feeGrowthOutside0X128": "0",
+    "feeGrowthOutside1X128": "0"
+   },
+   {
+    "tick": "25650",
+    "liquidityGross": "462589007367287430319",
+    "liquidityNet": "462589007367287430319",
+    "feeGrowthOutside0X128": "15138037635680334148320424956559351",
+    "feeGrowthOutside1X128": "195626651698654032835512683086953332"
+   },
+   {
+    "tick": "25750",
+    "liquidityGross": "0",
+    "liquidityNet": "0",
+    "feeGrowthOutside0X128": "0",
+    "feeGrowthOutside1X128": "0"
+   },
+   {
+    "tick": "26025",
+    "liquidityGross": "0",
+    "liquidityNet": "0",
+    "feeGrowthOutside0X128": "0",
+    "feeGrowthOutside1X128": "0"
+   },
+   {
+    "tick": "26150",
+    "liquidityGross": "0",
+    "liquidityNet": "0",
+    "feeGrowthOutside0X128": "0",
+    "feeGrowthOutside1X128": "0"
+   },
+   {
+    "tick": "26300",
+    "liquidityGross": "0",
+    "liquidityNet": "0",
+    "feeGrowthOutside0X128": "0",
+    "feeGrowthOutside1X128": "0"
+   },
+   {
+    "tick": "26400",
+    "liquidityGross": "462589007367287430319",
+    "liquidityNet": "-462589007367287430319",
+    "feeGrowthOutside0X128": "0",
+    "feeGrowthOutside1X128": "0"
+   }
+  ],
+  "bitmap": [
+   {
+    "word": "3",
+    "bitmap": "0"
+   },
+   {
+    "word": "4",
+    "bitmap": "4294967300"
+   }
+  ],
+  "positions": [
+   {
+    "owner": "0x4529a01c7a0410167c5740c487a8de60232617bf",
+    "tickLower": "25650",
+    "tickUpper": "26400",
+    "salt": "0x000000000000000000000000000000000000000000000000000000000025fda0",
+    "liquidity": "462589007367287430319",
+    "feeGrowthInside0LastX128": "3678580636948169118998149192503793",
+    "feeGrowthInside1LastX128": "24289386631093552060907455401525233"
+   }
+  ]
+ },
+ {
+  "block": "64769998",
+  "afterEventIndex": "6999",
+  "slot0": {
+   "sqrtPriceX96": "288453769061659198189269643238",
+   "tick": "25845",
+   "protocolFee": "0",
+   "lpFee": "2500"
+  },
+  "liquidity": "462589007367287430319",
+  "fg0": "66873357834477846871268065293059200",
+  "fg1": "894228424526189208446679462852281956",
+  "ticks": [
+   {
+    "tick": "25300",
+    "liquidityGross": "0",
+    "liquidityNet": "0",
+    "feeGrowthOutside0X128": "0",
+    "feeGrowthOutside1X128": "0"
+   },
+   {
+    "tick": "25500",
+    "liquidityGross": "0",
+    "liquidityNet": "0",
+    "feeGrowthOutside0X128": "0",
+    "feeGrowthOutside1X128": "0"
+   },
+   {
+    "tick": "25575",
+    "liquidityGross": "0",
+    "liquidityNet": "0",
+    "feeGrowthOutside0X128": "0",
+    "feeGrowthOutside1X128": "0"
+   },
+   {
+    "tick": "25600",
+    "liquidityGross": "0",
+    "liquidityNet": "0",
+    "feeGrowthOutside0X128": "0",
+    "feeGrowthOutside1X128": "0"
+   },
+   {
+    "tick": "25650",
+    "liquidityGross": "462589007367287430319",
+    "liquidityNet": "462589007367287430319",
+    "feeGrowthOutside0X128": "15138037635680334148320424956559351",
+    "feeGrowthOutside1X128": "195626651698654032835512683086953332"
+   },
+   {
+    "tick": "25750",
+    "liquidityGross": "0",
+    "liquidityNet": "0",
+    "feeGrowthOutside0X128": "0",
+    "feeGrowthOutside1X128": "0"
+   },
+   {
+    "tick": "26025",
+    "liquidityGross": "0",
+    "liquidityNet": "0",
+    "feeGrowthOutside0X128": "0",
+    "feeGrowthOutside1X128": "0"
+   },
+   {
+    "tick": "26150",
+    "liquidityGross": "0",
+    "liquidityNet": "0",
+    "feeGrowthOutside0X128": "0",
+    "feeGrowthOutside1X128": "0"
+   },
+   {
+    "tick": "26300",
+    "liquidityGross": "0",
+    "liquidityNet": "0",
+    "feeGrowthOutside0X128": "0",
+    "feeGrowthOutside1X128": "0"
+   },
+   {
+    "tick": "26400",
+    "liquidityGross": "462589007367287430319",
+    "liquidityNet": "-462589007367287430319",
+    "feeGrowthOutside0X128": "0",
+    "feeGrowthOutside1X128": "0"
+   }
+  ],
+  "bitmap": [
+   {
+    "word": "3",
+    "bitmap": "0"
+   },
+   {
+    "word": "4",
+    "bitmap": "4294967300"
+   }
+  ],
+  "positions": [
+   {
+    "owner": "0x4529a01c7a0410167c5740c487a8de60232617bf",
+    "tickLower": "25650",
+    "tickUpper": "26400",
+    "salt": "0x000000000000000000000000000000000000000000000000000000000025fda0",
+    "liquidity": "462589007367287430319",
+    "feeGrowthInside0LastX128": "3678580636948169118998149192503793",
+    "feeGrowthInside1LastX128": "24289386631093552060907455401525233"
+   }
+  ]
+ },
+ {
+  "block": "65033626",
+  "afterEventIndex": "7498",
+  "slot0": {
+   "sqrtPriceX96": "290686214102691064780642588737",
+   "tick": "25999",
+   "protocolFee": "0",
+   "lpFee": "2500"
+  },
+  "liquidity": "462589007367287430319",
+  "fg0": "75985136770585237429072456496925885",
+  "fg1": "1039604992388315229363625012353245981",
+  "ticks": [
+   {
+    "tick": "25300",
+    "liquidityGross": "0",
+    "liquidityNet": "0",
+    "feeGrowthOutside0X128": "0",
+    "feeGrowthOutside1X128": "0"
+   },
+   {
+    "tick": "25500",
+    "liquidityGross": "0",
+    "liquidityNet": "0",
+    "feeGrowthOutside0X128": "0",
+    "feeGrowthOutside1X128": "0"
+   },
+   {
+    "tick": "25575",
+    "liquidityGross": "0",
+    "liquidityNet": "0",
+    "feeGrowthOutside0X128": "0",
+    "feeGrowthOutside1X128": "0"
+   },
+   {
+    "tick": "25600",
+    "liquidityGross": "0",
+    "liquidityNet": "0",
+    "feeGrowthOutside0X128": "0",
+    "feeGrowthOutside1X128": "0"
+   },
+   {
+    "tick": "25650",
+    "liquidityGross": "462589007367287430319",
+    "liquidityNet": "462589007367287430319",
+    "feeGrowthOutside0X128": "15138037635680334148320424956559351",
+    "feeGrowthOutside1X128": "195626651698654032835512683086953332"
+   },
+   {
+    "tick": "25750",
+    "liquidityGross": "0",
+    "liquidityNet": "0",
+    "feeGrowthOutside0X128": "0",
+    "feeGrowthOutside1X128": "0"
+   },
+   {
+    "tick": "26025",
+    "liquidityGross": "0",
+    "liquidityNet": "0",
+    "feeGrowthOutside0X128": "0",
+    "feeGrowthOutside1X128": "0"
+   },
+   {
+    "tick": "26150",
+    "liquidityGross": "0",
+    "liquidityNet": "0",
+    "feeGrowthOutside0X128": "0",
+    "feeGrowthOutside1X128": "0"
+   },
+   {
+    "tick": "26300",
+    "liquidityGross": "0",
+    "liquidityNet": "0",
+    "feeGrowthOutside0X128": "0",
+    "feeGrowthOutside1X128": "0"
+   },
+   {
+    "tick": "26400",
+    "liquidityGross": "462589007367287430319",
+    "liquidityNet": "-462589007367287430319",
+    "feeGrowthOutside0X128": "0",
+    "feeGrowthOutside1X128": "0"
+   }
+  ],
+  "bitmap": [
+   {
+    "word": "3",
+    "bitmap": "0"
+   },
+   {
+    "word": "4",
+    "bitmap": "4294967300"
+   }
+  ],
+  "positions": [
+   {
+    "owner": "0x4529a01c7a0410167c5740c487a8de60232617bf",
+    "tickLower": "25650",
+    "tickUpper": "26400",
+    "salt": "0x000000000000000000000000000000000000000000000000000000000025fda0",
+    "liquidity": "462589007367287430319",
+    "feeGrowthInside0LastX128": "3678580636948169118998149192503793",
+    "feeGrowthInside1LastX128": "24289386631093552060907455401525233"
+   }
+  ]
+ }
+]

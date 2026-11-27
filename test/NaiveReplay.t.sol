@@ -4,7 +4,7 @@ pragma solidity 0.8.26;
 import {TapeReplay} from "../src/TapeReplay.sol";
 
 /// @notice P2-T3: naive hookless replay of a whole tape. FAILs are expected in Phase 2 and are reported
-///         (reports/calibration/naive-fails.jsonl, last line = SUMMARY), not asserted away.
+///         (reports/calibration/naive-<tape dir>.jsonl, last line = SUMMARY), not asserted away.
 ///         Run: JANUS_TAPE_DIR=tapes/<poolId> forge test --match-contract NaiveReplayTest -vv
 contract NaiveReplayTest is TapeReplay {
     function setUp() public {

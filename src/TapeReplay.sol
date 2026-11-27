@@ -392,7 +392,8 @@ abstract contract TapeReplay is Test, TapeReader {
     function _openFails() internal {
         if (bytes(tapeDir).length == 0) return;
         vm.createDir("reports/calibration", true);
-        failsPath = "reports/calibration/naive-fails.jsonl";
+        // one report per tape directory, so runs on different tapes never overwrite each other
+        failsPath = string.concat("reports/calibration/naive-", vm.replace(tapeDir, "/", "_"), ".jsonl");
         if (vm.exists(failsPath)) vm.removeFile(failsPath);
     }
 
