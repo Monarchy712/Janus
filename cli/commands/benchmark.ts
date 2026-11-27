@@ -134,9 +134,10 @@ const SEGMENTS = ["full", "preWithdrawal", "postWithdrawal"] as const;
 /** ADR-019 identity report as decimal strings (token1 wei at the historical price). */
 function identityJson(i: IdentityReport) {
   return {
-    rule: "per token: arb delta + LP ex-fee change + LP owed-fee change = dust, |dust| <= 9n+3 wei; valued: LP ex-fee loss = arb net profit + fees paid",
+    rule: "per token: arb delta + LP ex-fee change + LP owed-fee change + protocol fee accrued = dust, |dust| <= 9n+3 wei; valued: LP ex-fee loss = arb net profit + fees paid to LPs + fees paid to the protocol (ADR-026)",
     arbBlocks: String(i.arbBlocks), violations: String(i.violations), maxAbsDustWei: i.maxAbsDust.toString(),
     lpExFeeLoss: i.lpExFeeLoss.toString(), arbNetProfit: i.arbNetProfit.toString(), arbFeesPaid: i.arbFeesPaid.toString(),
+    arbProtocolFeesPaid: i.arbProtocolFeesPaid.toString(),
     arbGrossProfit: i.arbGrossProfit.toString(), valuedResidualWei: i.valuedResidual.toString(), maxAbsBlockResidualWei: i.maxAbsBlockResidual.toString(),
   };
 }

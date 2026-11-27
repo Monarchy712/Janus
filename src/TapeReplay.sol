@@ -220,8 +220,14 @@ abstract contract TapeReplay is Test, TapeReader {
     int256 internal blkArbDH1;
     int256 internal blkArbDF0; // all LPs' owed-fee change from this block's arb trade
     int256 internal blkArbDF1;
-    int256 internal blkArbDust0; // a + ΔH + ΔF per token: pool rounding not attributed to LPs or the arbitrageur
+    int256 internal blkArbDust0; // a + ΔH + ΔF + ΔP per token: pool rounding not attributed to LPs, protocol or arb
     int256 internal blkArbDust1;
+    // ADR-026: the protocol's share of the arbitrageur's fee = change of PoolManager.protocolFeesAccrued per token
+    int256 internal blkArbPF0;
+    int256 internal blkArbPF1;
+    uint256 internal arbProtoFee0;
+    uint256 internal arbProtoFee1;
+    bool internal protocolFeeTape; // a ProtocolFeeUpdated event was replayed in this run: measure/export the share
     uint256 internal blkArbLpN;
     uint256 internal identityChecks;
     uint256 internal identityViolations;
@@ -313,6 +319,8 @@ abstract contract TapeReplay is Test, TapeReader {
         totalSwapGas = 0;
         revTotal = 0;
         arbTrades = arbVol0 = arbVol1 = arbFee0 = arbFee1 = arbGas = 0;
+        arbProtoFee0 = arbProtoFee1 = 0;
+        protocolFeeTape = false;
         arbProfit = 0;
         histSqrtP = 0;
         identityChecks = identityViolations = 0;
@@ -376,8 +384,9 @@ abstract contract TapeReplay is Test, TapeReader {
         blkArbDH1 = int256(s1.h1) - int256(s0.h1);
         blkArbDF0 = int256(s1.f0) - int256(s0.f0);
         blkArbDF1 = int256(s1.f1) - int256(s0.f1);
-        blkArbDust0 = int256(d.amount0()) + blkArbDH0 + blkArbDF0;
-        blkArbDust1 = int256(d.amount1()) + blkArbDH1 + blkArbDF1;
+        // ADR-026: + the protocol's share (0 when the pool has no protocol fee)
+        blkArbDust0 = int256(d.amount0()) + blkArbDH0 + blkArbDF0 + blkArbPF0;
+        blkArbDust1 = int256(d.amount1()) + blkArbDH1 + blkArbDF1 + blkArbPF1;
         blkArbLpN = s0.n > s1.n ? s0.n : s1.n;
         identityChecks++;
         int256 b = _dustBound(blkArbLpN);
@@ -390,6 +399,7 @@ abstract contract TapeReplay is Test, TapeReader {
 
     function _clearBlockArb() internal {
         blkArbDH0 = blkArbDH1 = blkArbDF0 = blkArbDF1 = blkArbDust0 = blkArbDust1 = 0;
+        blkArbPF0 = blkArbPF1 = 0;
         blkArbLpN = 0;
         blkArbA0 = blkArbA1 = 0;
         blkArbProfit = 0;
@@ -423,7 +433,9 @@ abstract contract TapeReplay is Test, TapeReader {
         return (a0 < 0 ? -int256(v) : int256(v)) + a1;
     }
 
-    /// @notice The fee the hook would charge now: its currentFee() view if it has one, else the last twin swap's fee.
+    /// @notice The LP fee the hook would charge now: its currentFee() view if it has one, else the last twin swap's
+    ///         fee. (Under a protocol fee the fallback is already a combined fee — ADR-026 limitation; only hooks
+    ///         without currentFee() on protocol-fee tapes are affected.)
     function _arbFeePips() internal view returns (uint24) {
         try ICurrentFee(address(key.hooks)).currentFee() returns (uint24 f) {
             return f;
@@ -439,17 +451,32 @@ abstract contract TapeReplay is Test, TapeReader {
         (blkStratPre0, blkStratPre1) = _stratAmounts();
         (blkStratPost0, blkStratPost1) = (blkStratPre0, blkStratPre1);
         if (!anchored || !twin || histSqrtP == 0) return;
-        (uint160 p,,,) = manager.getSlot0(poolId);
+        (uint160 p,, uint24 pf,) = manager.getSlot0(poolId);
+        // ADR-026: the band edge uses the fee an arbitrageur trading that way actually pays — the combined fee
+        // dir + lp − dir·lp/1e6 (Pool.sol:307) with that direction's 12-bit protocol fee. Since lo <= P <= hi, a twin
+        // above P can only break the upper edge (arb sells token0: zeroForOne, low 12 bits) and one at or below P only
+        // the lower edge (arb sells token1: oneForZero, high 12 bits). pf = 0 → the LP fee, exactly as before.
+        // (Written inline: a helper function changed the optimizer's output and pool 1's in-harness gas readings.)
         uint24 f = _arbFeePips();
+        uint256 dir = p > histSqrtP ? pf & 0xfff : pf >> 12;
+        if (dir != 0) f = uint24(dir + f - (dir * f) / 1_000_000);
         (uint160 lo, uint160 hi) = _band(histSqrtP, f);
         if (p >= lo && p <= hi) return;
         bool zf = p > hi; // too expensive: sell token0
         ReplayRouter.Call memory c = _call(ReplayRouter.Op.SWAP);
         c.sp = IPoolManager.SwapParams(zf, -int256(1 << 100), zf ? hi : lo);
         LpState memory s0 = _lpState();
+        (uint256 pa0, uint256 pa1) = _protoAccrued();
         uint256 g0 = gasleft();
         try arb.exec(c) returns (BalanceDelta d, BalanceDelta) {
             arbGas += g0 - gasleft();
+            if (protocolFeeTape) {
+                (uint256 pb0, uint256 pb1) = _protoAccrued();
+                blkArbPF0 = int256(pb0) - int256(pa0);
+                blkArbPF1 = int256(pb1) - int256(pa1);
+                arbProtoFee0 += uint256(blkArbPF0);
+                arbProtoFee1 += uint256(blkArbPF1);
+            }
             _recordIdentity(d, s0, _lpState());
             (blkStratPost0, blkStratPost1) = _stratAmounts();
             arbTrades++;
@@ -466,6 +493,14 @@ abstract contract TapeReplay is Test, TapeReader {
         } catch (bytes memory err) {
             _countRevert(err);
         }
+    }
+
+    /// @notice PoolManager.protocolFeesAccrued for both currencies (IProtocolFees.sol:28); read only on protocol-fee
+    ///         tapes so that runs without protocol fees touch no extra storage (ADR-026).
+    function _protoAccrued() internal view returns (uint256 a0, uint256 a1) {
+        if (!protocolFeeTape) return (0, 0);
+        a0 = manager.protocolFeesAccrued(key.currency0);
+        a1 = manager.protocolFeesAccrued(key.currency1);
     }
 
     function _countRevert(bytes memory err) internal {
@@ -648,6 +683,7 @@ abstract contract TapeReplay is Test, TapeReader {
 
     function _pfee(TapeEvent memory e, uint256 index) internal returns (uint8) {
         stats.pfee++;
+        protocolFeeTape = true; // ADR-026: from here on the arb's protocol share is measured and exported
         try manager.setProtocolFee(key, e.protocolFee) {
             return MATCH;
         } catch (bytes memory err) {

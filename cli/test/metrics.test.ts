@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { computeSegment, headline, val } from "../metrics/compute.js";
+import { arbIdentity, computeSegment, headline, val } from "../metrics/compute.js";
 import { E18, priceE18, type Rec } from "../metrics/raw.js";
 
 const z = 0n;
@@ -8,7 +8,7 @@ function rec(o: Partial<Rec>): Rec {
     bn: 0n, sqrtP: z, tick: z, poolLiq: z, posLiq: 1n, amt0: z, amt1: z, idle0: z, idle1: z, fees0Cum: z, fees1Cum: z, unc0: z,
     unc1: z, inRange: true, rebalances: z, rebalanceGas: z, hookGasSwaps: z, reverts: z, arbA0: z, arbA1: z, arbProfit: z,
     histSqrtP: z, fg0: z, fg1: z, p18: z, stratPre0: z, stratPre1: z, stratPost0: z, stratPost1: z, arbDH0: z, arbDH1: z,
-    arbDF0: z, arbDF1: z, arbDust0: z, arbDust1: z, arbLpN: z, arbFeeAmount: z, ...o,
+    arbDF0: z, arbDF1: z, arbDust0: z, arbDust1: z, arbLpN: z, arbFeeAmount: z, arbPF0: z, arbPF1: z, ...o,
   };
   // no arbitrage unless stated: the strategy's pre/post-arb amounts are its end-of-block amounts
   if (o.stratPre0 === undefined) [r.stratPre0, r.stratPre1] = [r.amt0, r.amt1];
@@ -86,3 +86,23 @@ describe("U-09 metrics on hand-computed fixtures", () => {
     expect(val(D(2), D(3), D(4))).toBe(D(11));
   });
 });
+
+describe("ADR-026 arbitrage identity with a protocol share", () => {
+  it("adds the protocol share to per-token conservation and to the valued identity, reported separately", () => {
+    // price 1; the arb pays 1,000 token0 (fee 4 = 3 to LPs + 1 to the protocol) and receives 990 token1
+    const r = rec({ bn: 1n, p18: E18, arbA0: -1000n, arbA1: 990n, arbDH0: 996n, arbDH1: -990n, arbDF0: 3n, arbPF0: 1n, arbLpN: 1n, arbFeeAmount: 4n });
+    const i = arbIdentity([r]);
+    expect(i.violations).toBe(0); // dust recorded by Solidity = a + ΔH + ΔF + ΔP = 0
+    expect(i.arbProtocolFeesPaid).toBe(1n);
+    expect(i.arbFeesPaid).toBe(3n);
+    expect(i.arbNetProfit).toBe(-10n);
+    expect(i.lpExFeeLoss).toBe(-6n);
+    expect(i.arbGrossProfit).toBe(-6n); // net + LP fees + protocol fees
+    expect(i.valuedResidual).toBe(0n);
+    expect(i.feeEstimateVsAccrual).toBe(0n); // recorded input·f/1e6 = ΔF − dust + ΔP on the input token
+    // without the protocol term the valued identity would be off by exactly the protocol share
+    const noPf = arbIdentity([{ ...r, arbPF0: 0n }]);
+    expect(noPf.valuedResidual).toBe(1n);
+  });
+});
+

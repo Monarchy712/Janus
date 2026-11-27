@@ -56,6 +56,8 @@ export interface Rec {
   arbDust1: bigint;
   arbLpN: bigint;
   arbFeeAmount: bigint;
+  arbPF0: bigint; // ADR-026: protocol share of the arb's fee per token (raw field only on protocol-fee tapes; else 0)
+  arbPF1: bigint;
 }
 
 export const E18 = 10n ** 18n;
@@ -73,6 +75,7 @@ export function readRaw(path: string): { header: RawHeader; recs: Rec[] } {
   const recs = lines.slice(1).map((l) => {
     const o = JSON.parse(l) as Record<string, string | boolean>;
     const b = (k: string) => BigInt(o[k] as string);
+    const opt = (k: string) => (o[k] === undefined ? 0n : b(k));
     const histSqrtP = b("histSqrtP");
     return {
       bn: b("bn"), sqrtP: b("sqrtP"), tick: b("tick"), poolLiq: b("poolLiq"), posLiq: b("posLiq"), amt0: b("amt0"), amt1: b("amt1"),
@@ -83,6 +86,7 @@ export function readRaw(path: string): { header: RawHeader; recs: Rec[] } {
       stratPre0: b("stratPreArb0"), stratPre1: b("stratPreArb1"), stratPost0: b("stratPostArb0"), stratPost1: b("stratPostArb1"),
       arbDH0: b("arbLpDH0"), arbDH1: b("arbLpDH1"), arbDF0: b("arbLpDF0"), arbDF1: b("arbLpDF1"), arbDust0: b("arbDust0"),
       arbDust1: b("arbDust1"), arbLpN: b("arbLpPositions"), arbFeeAmount: b("arbFeeAmount"),
+      arbPF0: opt("arbProtocolFee0"), arbPF1: opt("arbProtocolFee1"),
     };
   });
   return { header, recs };

@@ -74,6 +74,7 @@ Schedule and cuts per ADR-002; see docs/DECISIONS.md.
 - [ ] Pool 2 validate / ADR-025 / tape / checkpoints
 - [ ] Pool 2 calibration
 - [ ] Pool 2 FixedFeeHook twin
+- [x] ADR-026 combined-fee band + protocol share in the identity — owner: Claude — done: 2026-11-28 — evidence: AnchorTest 11 passed (2 new, directional pf); npm test 78 passed; pool 1 raw exports byte-identical to v0.1.0-uhi11, calibration 0x2191f069…a311, twin 7,478, anchored 0 arb trades, identity 0 violations; canonical 0xc182aa3c…2076
 - [ ] Pool 2 benchmark (derived parameters)
 - [ ] Docs, fast clone check, merge, v0.2.0-uhi11
 

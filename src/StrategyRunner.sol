@@ -264,6 +264,21 @@ abstract contract StrategyRunner is TapeReplay {
         _emitRaw(h);
     }
 
+    /// @notice `s` without its last character (the closing brace of a JSON object).
+    function _dropLast(string memory s) internal pure returns (string memory out) {
+        bytes memory b = bytes(s);
+        out = new string(b.length - 1);
+        bytes memory o = bytes(out);
+        for (uint256 i; i < o.length; ++i) o[i] = b[i];
+    }
+
+    /// @notice ADR-026: append the arb's protocol share per token to a finished raw line.
+    function _withProtocolShare(string memory s) internal view returns (string memory) {
+        return string.concat(
+            _dropLast(s), ',"arbProtocolFee0":"', vm.toString(blkArbPF0), '","arbProtocolFee1":"', vm.toString(blkArbPF1), '"}'
+        );
+    }
+
     function _emitRaw(string memory line) internal {
         rawExportHash = keccak256(abi.encode(rawExportHash, line));
         if (bytes(rawPath).length != 0) vm.writeLine(rawPath, line);
@@ -330,6 +345,10 @@ abstract contract StrategyRunner is TapeReplay {
             s, '","arbDust0":"', vm.toString(blkArbDust0), '","arbDust1":"', vm.toString(blkArbDust1), '","arbLpPositions":"',
             vm.toString(blkArbLpN), '"}'
         );
+        // ADR-026: the arb's protocol share, on lines after the run's first ProtocolFeeUpdated (before it the protocol
+        // fee is 0 and the reader defaults the fields to 0). Without one, lines take exactly the pre-ADR-026 path
+        // above (same allocations, so in-harness gas readings and raw hashes are unchanged).
+        if (protocolFeeTape) s = _withProtocolShare(s);
         _emitRaw(s);
     }
 }

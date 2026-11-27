@@ -60,19 +60,22 @@ contract AnchorTest is TapeReplay {
         int256 b = _dustBound(blkArbLpN);
         assertLe(_abs(blkArbDust0), b);
         assertLe(_abs(blkArbDust1), b);
-        assertEq(int256(blkArbA0) + blkArbDH0 + blkArbDF0, blkArbDust0);
-        assertEq(int256(blkArbA1) + blkArbDH1 + blkArbDF1, blkArbDust1);
-        // dust = a + ΔH + ΔF, so the arbitrageur's payment beyond LP ex-fee holdings is ΔF − dust
-        // (fees owed to LPs plus rounding the pool keeps; pool-favoured rounding makes dust <= 0)
-        int256 feeIn = inputIsToken0 ? blkArbDF0 - blkArbDust0 : blkArbDF1 - blkArbDust1;
-        assertLe(_abs(int256(blkArbFeeAmount) - feeIn), b, "recorded fee = fee accrual + pool-retained rounding");
-        // no fee accrues on the output token
+        // ADR-026: per token, a + ΔH + ΔF + ΔP = dust (ΔP = protocol share; 0 without a protocol fee)
+        assertEq(int256(blkArbA0) + blkArbDH0 + blkArbDF0 + blkArbPF0, blkArbDust0);
+        assertEq(int256(blkArbA1) + blkArbDH1 + blkArbDF1 + blkArbPF1, blkArbDust1);
+        // dust = a + ΔH + ΔF + ΔP, so the arbitrageur's payment beyond LP ex-fee holdings is (ΔF − dust) + ΔP
+        // (fees owed to LPs plus rounding the pool keeps, plus the protocol's share; pool-favoured rounding: dust <= 0)
+        int256 feeIn = inputIsToken0 ? blkArbDF0 - blkArbDust0 + blkArbPF0 : blkArbDF1 - blkArbDust1 + blkArbPF1;
+        assertLe(_abs(int256(blkArbFeeAmount) - feeIn), b, "recorded fee = LP + protocol fee accrual + pool rounding");
+        // no fee accrues on the output token, to LPs or to the protocol
         assertEq(inputIsToken0 ? blkArbDF1 : blkArbDF0, 0);
-        // valued identity: LP ex-fee loss = arb net profit + fees paid (value of ΔF + dust), at the historical price
+        assertEq(inputIsToken0 ? blkArbPF1 : blkArbPF0, 0);
+        // valued identity: LP ex-fee loss = arb net profit + fees paid to LPs (ΔF − dust) + fees paid to the protocol
         int256 lpLoss = -_arbValue(blkArbDH0, blkArbDH1, histSqrtP);
-        int256 gross = _arbValue(blkArbA0, blkArbA1, histSqrtP) + _arbValue(blkArbDF0 - blkArbDust0, blkArbDF1 - blkArbDust1, histSqrtP);
-        // each _arbValue term floors twice (|x|·s/2^96, then ·s/2^96): error < ceil(s/2^96) + 1 wei per term, 3 terms
-        int256 vb = 3 * (int256(uint256(histSqrtP) >> 96) + 2);
+        int256 gross = _arbValue(blkArbA0, blkArbA1, histSqrtP) + _arbValue(blkArbDF0 - blkArbDust0, blkArbDF1 - blkArbDust1, histSqrtP)
+            + _arbValue(blkArbPF0, blkArbPF1, histSqrtP);
+        // each _arbValue term floors twice (|x|·s/2^96, then ·s/2^96): error < ceil(s/2^96) + 1 wei per term, 4 terms
+        int256 vb = 4 * (int256(uint256(histSqrtP) >> 96) + 2);
         assertLe(_abs(lpLoss - gross), vb, "valued identity within the conversion rounding bound");
         assertGt(lpLoss, 0, "LPs lose ex-fee value to the arbitrageur");
     }
@@ -141,6 +144,67 @@ contract AnchorTest is TapeReplay {
         _anchor();
         _checkIdentity(false);
         assertGe(blkArbLpN, 4);
+    }
+
+    // ---------------------------------------------------------------- ADR-026: directional protocol fee
+
+    uint24 constant PF_ZF = 1000; // zeroForOne (low 12 bits), the maximum
+    uint24 constant PF_OZ = 250; // oneForZero (high 12 bits)
+
+    /// independent hand formula for the combined fee (ProtocolFeeLibrary.sol:38-45)
+    function _combinedFee(uint24 lp, uint256 dir) internal pure returns (uint24) {
+        return dir == 0 ? lp : uint24(dir + lp - (dir * lp) / 1_000_000);
+    }
+
+    function _setPf() internal {
+        protocolFeeTape = true;
+        manager.setProtocolFee(key, (PF_OZ << 12) | PF_ZF); // this contract is the protocol fee controller
+    }
+
+    /// above the band the arb sells token0 (zeroForOne) and pays 3000 combined with the low 12 bits
+    function test_protocolFee_aboveBand_endsOnCombinedFeeEdge() public {
+        _setPf();
+        uint24 f = _combinedFee(3000, PF_ZF);
+        assertEq(f, 3997); // 1000 + 3000 − 1000·3000/1e6 (Pool.sol:307)
+        (, uint160 hi) = _band(P0, f);
+        (, uint160 hiLp) = _band(P0, 3000);
+        assertGt(hi, hiLp, "the combined-fee edge is wider than the LP-fee edge");
+        _push(false, 2e19);
+        assertGt(_price(), hi);
+        _anchor();
+        assertEq(_price(), hi, "ends exactly at the combined-fee upper edge");
+        assertEq(blkArbFeePips, f);
+        assertGt(blkArbPF0, 0, "protocol share accrues on the input token");
+        assertEq(manager.protocolFeesAccrued(key.currency0), uint256(blkArbPF0), "= PoolManager.protocolFeesAccrued");
+        _checkIdentity(true);
+        _checkProtocolShare(true, PF_ZF);
+    }
+
+    /// below the band the arb sells token1 (oneForZero) and pays 3000 combined with the high 12 bits
+    function test_protocolFee_belowBand_endsOnCombinedFeeEdge() public {
+        _setPf();
+        uint24 f = _combinedFee(3000, PF_OZ);
+        assertEq(f, 3250); // 250 + 3000 − floor(0.75)
+        (uint160 lo,) = _band(P0, f);
+        _push(true, 2e19);
+        assertLt(_price(), lo);
+        _anchor();
+        assertEq(_price(), lo, "ends exactly at the combined-fee lower edge");
+        assertEq(blkArbFeePips, f);
+        assertEq(manager.protocolFeesAccrued(key.currency1), uint256(blkArbPF1));
+        _checkIdentity(false);
+        _checkProtocolShare(false, PF_OZ);
+    }
+
+    /// ΔP ≈ input·pf/1e6: the pool floors (amountIn + fee)·pf/1e6 per step (Pool.sol:385-397), so the per-trade
+    /// protocol share is at most that and at most one wei per step below it
+    function _checkProtocolShare(bool inputIsToken0, uint24 pfDir) internal view {
+        uint256 input = uint256(int256(inputIsToken0 ? -blkArbA0 : -blkArbA1));
+        int256 expect = int256(FullMath.mulDiv(input, pfDir, 1_000_000));
+        int256 got = inputIsToken0 ? blkArbPF0 : blkArbPF1;
+        assertLe(got, expect);
+        assertLe(expect - got, int256(2 * blkArbLpN + 2));
+        assertEq(arbProtoFee0 + arbProtoFee1, uint256(got));
     }
 
     function test_insideBand_noTrade() public {

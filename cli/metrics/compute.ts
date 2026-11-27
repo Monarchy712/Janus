@@ -196,10 +196,11 @@ export interface IdentityReport {
   lpExFeeLoss: bigint; // all LPs, valued at the historical price
   arbNetProfit: bigint;
   arbFeesPaid: bigint; // value of ΔF − dust (fees owed to LPs + pool-retained rounding)
-  arbGrossProfit: bigint; // net + fees paid
+  arbProtocolFeesPaid: bigint; // ADR-026: value of ΔP (the protocol's share of the arb's fee)
+  arbGrossProfit: bigint; // net + fees paid to LPs + fees paid to the protocol
   valuedResidual: bigint; // lpExFeeLoss − gross (conversion rounding)
   maxAbsBlockResidual: bigint;
-  feeEstimateVsAccrual: bigint; // Σ |recorded input·f/1e6 − (ΔF − dust) on the input token|
+  feeEstimateVsAccrual: bigint; // Σ |recorded input·f/1e6 − (ΔF − dust + ΔP) on the input token|
 }
 
 const absB = (x: bigint) => (x < 0n ? -x : x);
@@ -207,7 +208,7 @@ const absB = (x: bigint) => (x < 0n ? -x : x);
 /** ADR-019 accounting identity over every arbitrage block of a run (all LPs, not only the strategy). */
 export function arbIdentity(recs: Rec[]): IdentityReport {
   const rep: IdentityReport = {
-    arbBlocks: 0, violations: 0, maxAbsDust: 0n, lpExFeeLoss: 0n, arbNetProfit: 0n, arbFeesPaid: 0n, arbGrossProfit: 0n,
+    arbBlocks: 0, violations: 0, maxAbsDust: 0n, lpExFeeLoss: 0n, arbNetProfit: 0n, arbFeesPaid: 0n, arbProtocolFeesPaid: 0n, arbGrossProfit: 0n,
     valuedResidual: 0n, maxAbsBlockResidual: 0n, feeEstimateVsAccrual: 0n,
   };
   for (const r of recs) {
@@ -219,15 +220,17 @@ export function arbIdentity(recs: Rec[]): IdentityReport {
     const loss = -val(r.arbDH0, r.arbDH1, r.p18);
     const net = val(r.arbA0, r.arbA1, r.p18);
     const fees = val(r.arbDF0 - r.arbDust0, r.arbDF1 - r.arbDust1, r.p18);
+    const proto = val(r.arbPF0, r.arbPF1, r.p18); // ADR-026 (0 without a protocol fee)
     rep.lpExFeeLoss += loss;
     rep.arbNetProfit += net;
     rep.arbFeesPaid += fees;
-    rep.arbGrossProfit += net + fees;
-    const res = loss - (net + fees);
+    rep.arbProtocolFeesPaid += proto;
+    rep.arbGrossProfit += net + fees + proto;
+    const res = loss - (net + fees + proto);
     rep.valuedResidual += res;
     if (absB(res) > rep.maxAbsBlockResidual) rep.maxAbsBlockResidual = absB(res);
     const inputIs0 = r.arbA0 < 0n;
-    rep.feeEstimateVsAccrual += absB(r.arbFeeAmount - (inputIs0 ? r.arbDF0 - r.arbDust0 : r.arbDF1 - r.arbDust1));
+    rep.feeEstimateVsAccrual += absB(r.arbFeeAmount - (inputIs0 ? r.arbDF0 - r.arbDust0 + r.arbPF0 : r.arbDF1 - r.arbDust1 + r.arbPF1));
   }
   return rep;
 }

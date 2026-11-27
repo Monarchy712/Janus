@@ -603,13 +603,14 @@
         }
       },
       "arbAccountingIdentity": {
-        "rule": "per token: arb delta + LP ex-fee change + LP owed-fee change = dust, |dust| <= 9n+3 wei; valued: LP ex-fee loss = arb net profit + fees paid",
+        "rule": "per token: arb delta + LP ex-fee change + LP owed-fee change + protocol fee accrued = dust, |dust| <= 9n+3 wei; valued: LP ex-fee loss = arb net profit + fees paid to LPs + fees paid to the protocol (ADR-026)",
         "arbBlocks": "865",
         "violations": "0",
         "maxAbsDustWei": "3",
         "lpExFeeLoss": "43513036015271358671",
         "arbNetProfit": "14117164905192110727",
         "arbFeesPaid": "29395871110079247678",
+        "arbProtocolFeesPaid": "0",
         "arbGrossProfit": "43513036015271358405",
         "valuedResidualWei": "266",
         "maxAbsBlockResidualWei": "1"
@@ -1054,13 +1055,14 @@
         }
       },
       "arbAccountingIdentity": {
-        "rule": "per token: arb delta + LP ex-fee change + LP owed-fee change = dust, |dust| <= 9n+3 wei; valued: LP ex-fee loss = arb net profit + fees paid",
+        "rule": "per token: arb delta + LP ex-fee change + LP owed-fee change + protocol fee accrued = dust, |dust| <= 9n+3 wei; valued: LP ex-fee loss = arb net profit + fees paid to LPs + fees paid to the protocol (ADR-026)",
         "arbBlocks": "1163",
         "violations": "0",
         "maxAbsDustWei": "3",
         "lpExFeeLoss": "12643599734738026942",
         "arbNetProfit": "3178183919328368573",
         "arbFeesPaid": "9465415815409657983",
+        "arbProtocolFeesPaid": "0",
         "arbGrossProfit": "12643599734738026556",
         "valuedResidualWei": "386",
         "maxAbsBlockResidualWei": "1"
@@ -1505,13 +1507,14 @@
         }
       },
       "arbAccountingIdentity": {
-        "rule": "per token: arb delta + LP ex-fee change + LP owed-fee change = dust, |dust| <= 9n+3 wei; valued: LP ex-fee loss = arb net profit + fees paid",
+        "rule": "per token: arb delta + LP ex-fee change + LP owed-fee change + protocol fee accrued = dust, |dust| <= 9n+3 wei; valued: LP ex-fee loss = arb net profit + fees paid to LPs + fees paid to the protocol (ADR-026)",
         "arbBlocks": "529",
         "violations": "0",
         "maxAbsDustWei": "3",
         "lpExFeeLoss": "52118542821456455620",
         "arbNetProfit": "5084518082962256491",
         "arbFeesPaid": "47034024738494198968",
+        "arbProtocolFeesPaid": "0",
         "arbGrossProfit": "52118542821456455459",
         "valuedResidualWei": "161",
         "maxAbsBlockResidualWei": "1"
@@ -1956,13 +1959,14 @@
         }
       },
       "arbAccountingIdentity": {
-        "rule": "per token: arb delta + LP ex-fee change + LP owed-fee change = dust, |dust| <= 9n+3 wei; valued: LP ex-fee loss = arb net profit + fees paid",
+        "rule": "per token: arb delta + LP ex-fee change + LP owed-fee change + protocol fee accrued = dust, |dust| <= 9n+3 wei; valued: LP ex-fee loss = arb net profit + fees paid to LPs + fees paid to the protocol (ADR-026)",
         "arbBlocks": "667",
         "violations": "0",
         "maxAbsDustWei": "3",
         "lpExFeeLoss": "31299760491209105028",
         "arbNetProfit": "2283228380353241259",
         "arbFeesPaid": "29016532110855863538",
+        "arbProtocolFeesPaid": "0",
         "arbGrossProfit": "31299760491209104797",
         "valuedResidualWei": "231",
         "maxAbsBlockResidualWei": "1"
@@ -2407,13 +2411,14 @@
         }
       },
       "arbAccountingIdentity": {
-        "rule": "per token: arb delta + LP ex-fee change + LP owed-fee change = dust, |dust| <= 9n+3 wei; valued: LP ex-fee loss = arb net profit + fees paid",
+        "rule": "per token: arb delta + LP ex-fee change + LP owed-fee change + protocol fee accrued = dust, |dust| <= 9n+3 wei; valued: LP ex-fee loss = arb net profit + fees paid to LPs + fees paid to the protocol (ADR-026)",
         "arbBlocks": "794",
         "violations": "0",
         "maxAbsDustWei": "3",
         "lpExFeeLoss": "45175789994120792559",
         "arbNetProfit": "12918760087988911258",
         "arbFeesPaid": "32257029906131881079",
+        "arbProtocolFeesPaid": "0",
         "arbGrossProfit": "45175789994120792337",
         "valuedResidualWei": "222",
         "maxAbsBlockResidualWei": "1"
