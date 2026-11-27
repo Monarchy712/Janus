@@ -40,6 +40,11 @@ Schedule and cuts per ADR-002; see docs/DECISIONS.md.
 - [x] P5-T1 IStrategy, runner and Ledger — owner: Claude — started: 2026-11-27 — done: 2026-11-27 — evidence: `forge test --match-contract StrategyTest` → `[PASS] test_regression_and_V04_neverDeploying()` (never-deploying strategy: twin rawHash = calibration 0x2191f069…a311; called once per tape block from benchFrom with the post-block state), `[PASS] test_V02_V03_staticRange()` (budget respected, idle never negative, background position liquidity 0 mismatches at 15 checkpoints); ADR-013
 - [x] P5-T2 StaticRange and BandRebalance — owner: Claude — started: 2026-11-27 — done: 2026-11-27 — evidence: `forge test --match-contract StrategiesTest` → 5 passed (U-08 alignment fuzz incl. negative ticks, width check, margin/cooldown); `[PASS] test_I09_static_vs_band()` (separate ledgers, same budget, static 0 rebalances, band > 0); full suite `63 tests passed, 0 failed`
 
+## Anchored mode and adjustments (ADR-015..017) — Nov 27
+- [x] ADR-015 Anchored mode — owner: Claude — done: 2026-11-27 — evidence: `forge test --match-contract AnchorTest` → 6 passed (band-edge landing, inside-band no trade, hand-computed profit); `forge test --match-contract AnchoredTest` → FixedFeeHook no-strategy anchored: 0 arb trades, raw hash = calibration 0x2191f069…a311
+- [x] ADR-016 Two-sided CuratedRange fee (EWMA_ref 355,669, k 9,000) and BandRebalance margin 235 from pre-bench stats — owner: Claude — done: 2026-11-27 — evidence: `forge test --match-contract CuratedRangeHookTest` → 8 passed incl. minFee reachable
+- [x] ADR-017 Anchored 2×2 matrix deterministic — owner: Claude — done: 2026-11-27 — evidence: `forge test --match-contract MatrixTest` → 4 passed (each cell twice, identical); full suite `76 tests passed, 0 failed`
+
 ## P6 Metrics — Dec 1
 - [x] P6-T1 Raw export — owner: Claude — started: 2026-11-27 — done: 2026-11-27 — evidence: `forge test --match-contract MatrixTest -vv` → 4 passed; each of fixed-static, fixed-band, curated-static, curated-band run twice with identical rawExportHash, raw file and summary; reports/raw/0x91891dfd…b0e0/<runId>.jsonl (3,339 records from benchFrom + header) and .summary.json; full suite `67 tests passed, 0 failed` (ADR-014). Metrics aggregation (P6-T2) not started
 - [ ] P6-T2 Metrics — owner: — started: — done: — evidence:

@@ -38,6 +38,7 @@ contract MatrixTest is StrategyHarness {
         assertTrue(_counterfactual());
         if (!curated) assertEq(feeMin, 2500);
         if (!curated) assertEq(feeMax, 2500);
+        assertTrue(anchored, "benchmark default is anchored");
         if (curated) assertGe(feeMin, CR_MIN);
         if (curated) assertLe(feeMax, CR_MAX);
     }
@@ -75,8 +76,13 @@ contract MatrixTest is StrategyHarness {
             '","strategyGas":"', vm.toString(L.gas), '","swapGasSinceBench":"', vm.toString(benchSwapGas)
         );
         j = string.concat(
-            j, '","idle0End":"', vm.toString(idle0), '","idle1End":"', vm.toString(idle1), '","rawExportHash":"',
-            vm.toString(rawExportHash), '","counterfactual":', _counterfactual() ? "true" : "false", ',"orderFlowFixed":true}'
+            j, '","idle0End":"', vm.toString(idle0), '","idle1End":"', vm.toString(idle1), '","arbTrades":"', vm.toString(arbTrades),
+            '","arbVolume0":"', vm.toString(arbVol0), '","arbVolume1":"', vm.toString(arbVol1)
+        );
+        j = string.concat(
+            j, '","arbProfitToken1":"', vm.toString(arbProfit), '","arbFee0":"', vm.toString(arbFee0), '","arbFee1":"',
+            vm.toString(arbFee1), '","rawExportHash":"', vm.toString(rawExportHash), '","counterfactual":',
+            _counterfactual() ? "true" : "false", ',"orderFlowFixed":true,"anchored":', anchored ? "true" : "false", "}"
         );
     }
 

@@ -401,6 +401,13 @@ abstract contract TapeReplay is Test, TapeReader {
         for (uint256 j; j < evs.length && !stats.halted; ++j) _step(evs[j], i * chunkSize + j);
     }
 
+    /// @dev external self-call (fresh memory) for the final block's arbitrage + strategy step
+    function endLastBlock(uint64 bn, uint64 ts) external {
+        require(msg.sender == address(this), "self only");
+        _anchor();
+        _endBlock(bn, ts);
+    }
+
     /// @notice Replay events held in memory (tests).
     function _replayEvents(TapeEvent[] memory evs) internal returns (Stats memory) {
         mode = twin ? Mode.TWIN : Mode.CALIBRATE;
@@ -415,10 +422,9 @@ abstract contract TapeReplay is Test, TapeReader {
         // after a halt the state is not the historical one: later checkpoints are not compared
         if (!stats.halted) {
             _checkpointsUpTo(type(uint64).max);
-            if (curBlock != 0) {
-                _anchor();
-                _endBlock(curBlock, lastEvent.timestamp);
-            }
+            // the last block's end-of-block work runs in its own call frame, like every other block (inside
+            // replayChunk): gas brackets then never depend on how much memory the caller's frame has grown
+            if (curBlock != 0) this.endLastBlock(curBlock, lastEvent.timestamp);
         }
         if (bytes(failsPath).length != 0) vm.writeLine(failsPath, _summaryJson());
         if (bytes(swapsPath).length != 0 && vm.exists(swapsPath)) {

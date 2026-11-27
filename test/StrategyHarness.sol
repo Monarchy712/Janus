@@ -12,17 +12,18 @@ abstract contract StrategyHarness is StrategyRunner {
     uint24 constant CR_BASE = 2500; // historical static fee
     uint24 constant CR_MIN = 500;
     uint24 constant CR_MAX = 10_000;
-    uint256 constant CR_K = 200; // pips per tick of EWMA |dtick|
+    uint256 constant CR_K = 9000; // pips per tick of (EWMA − ref): maps pre-bench p10 → minFee (ADR-016)
     uint256 constant CR_ALPHA = 1000; // bps
+    uint256 constant CR_REF = 355_669; // pre-benchFrom median EWMA (1e6-scaled ticks), no look-ahead (ADR-016)
     int24 constant WIDTH = 250; // 10 x tickSpacing (25)
-    int24 constant BAND_MARGIN = 150; // 6 x tickSpacing: recentre when within 150 ticks of an edge of the ±250 range
+    int24 constant BAND_MARGIN = 235; // 250 − p75 pre-bench 300-block tick excursion (15): trigger edge at the p75 excursion (ADR-016)
     uint64 constant BAND_COOLDOWN = 300; // blocks (~5 min)
 
     bool internal useCurated;
     bool internal anchoredRun = true; // ADR-015: anchored is the default for benchmark runs
 
     function _hookArgs(TapeMeta memory m, address[] memory routers) internal view override returns (bytes memory) {
-        if (useCurated) return abi.encode(manager, address(this), CR_BASE, CR_MIN, CR_MAX, CR_K, CR_ALPHA, routers);
+        if (useCurated) return abi.encode(manager, address(this), CR_BASE, CR_MIN, CR_MAX, CR_K, CR_ALPHA, CR_REF, routers);
         return abi.encode(manager, m.key.fee, routers);
     }
 

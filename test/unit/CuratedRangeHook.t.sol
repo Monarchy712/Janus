@@ -28,11 +28,13 @@ contract CuratedRangeHookTest is Test {
     CuratedRangeHook hook;
     address constant HOOK = address(uint160(0x08C0) ^ (uint160(0x4444) << 144));
 
+    uint256 ref = 355_669; // ADR-016: pre-benchFrom median EWMA of the ADR-005 tape
+
     function _deploy(uint24 base, uint24 minF, uint24 maxF, uint256 k, uint256 alpha) internal {
         address[] memory r = new address[](1);
         r[0] = address(lp);
         deployCodeTo(
-            "CuratedRangeHook.sol:CuratedRangeHook", abi.encode(manager, address(this), base, minF, maxF, k, alpha, r), HOOK
+            "CuratedRangeHook.sol:CuratedRangeHook", abi.encode(manager, address(this), base, minF, maxF, k, alpha, ref, r), HOOK
         );
         hook = CuratedRangeHook(HOOK);
         address a = address(new MockToken("A", "A", 18));
@@ -75,10 +77,11 @@ contract CuratedRangeHookTest is Test {
     }
 
     /// I-08: the charged fee equals currentFee() before the swap and always lies in [minFee, maxFee].
-    function testFuzz_I08_feeWithinBounds(uint256 seed, uint24 minF, uint24 span, uint256 k) public {
+    function testFuzz_I08_feeWithinBounds(uint256 seed, uint24 minF, uint24 span, uint256 k, uint256 refSeed) public {
         minF = uint24(bound(minF, 0, 20_000));
         span = uint24(bound(span, 0, 50_000));
-        k = bound(k, 0, 5_000);
+        k = bound(k, 0, 20_000);
+        ref = bound(refSeed, 0, 5e6);
         _deploy(2500, minF, minF + span, k, 1000);
         for (uint256 i; i < 16; ++i) {
             uint256 r = uint256(keccak256(abi.encode(seed, i)));
@@ -101,6 +104,23 @@ contract CuratedRangeHookTest is Test {
         assertEq(h2.currentFee(), 500);
     }
 
+    /// ADR-016: two-sided — a market calmer than EWMA_ref is charged less than base, down to minFee.
+    function test_I08_minFeeReachable_twoSided() public {
+        _deploy(2500, 500, 10_000, 9000, 1000);
+        // cold start: EWMA 0 < ref → 2500 + 9000·(0 − 0.355669) = −701 → clamped to minFee
+        assertEq(hook.currentFee(), 500);
+        assertEq(_swap(true, 1e15), 500, "minFee charged");
+        // a calm market converges back towards ref from below; at EWMA == ref the fee is exactly base
+        ref = 0;
+        _deployAt(2500, 500, 10_000, 9000, 1000, address(uint160(0x08C0) ^ (uint160(0x6666) << 144)));
+    }
+
+    function _deployAt(uint24 base, uint24 minF, uint24 maxF, uint256 k, uint256 alpha, address at) internal {
+        address[] memory r = new address[](0);
+        deployCodeTo("CuratedRangeHook.sol:CuratedRangeHook", abi.encode(manager, address(this), base, minF, maxF, k, alpha, ref, r), at);
+        assertEq(CuratedRangeHook(at).currentFee(), base, "EWMA == ref (both 0) -> baseFee");
+    }
+
     function test_ewmaUpdatesFromPostSwapTick() public {
         _deploy(2500, 500, 10_000, 200, 1000);
         _swap(true, 1e18); // seeds lastTick
@@ -112,7 +132,8 @@ contract CuratedRangeHookTest is Test {
         uint256 d = uint256(int256(t0 - t1)) * 1e6;
         assertEq(hook.ewmaAbsTick(), (1000 * d) / 10_000);
         assertEq(hook.lastTick(), t1);
-        assertEq(hook.currentFee(), uint24(2500 + (200 * hook.ewmaAbsTick()) / 1e6));
+        int256 want = 2500 + (200 * (int256(hook.ewmaAbsTick()) - int256(ref))) / 1e6;
+        assertEq(int256(uint256(hook.currentFee())), want < 500 ? int256(500) : want);
     }
 
     function test_nonAllowlistedAdd_revertsHookCallFailedWrappingNotAllowed() public {
@@ -196,7 +217,7 @@ contract CuratedRangeHookHarness is Test {
     function make(IPoolManager m, uint24 base, uint24 minF, uint24 maxF) external returns (CuratedRangeHook) {
         address at = address(uint160(0x08C0) ^ (uint160(0x5555) << 144));
         deployCodeTo(
-            "CuratedRangeHook.sol:CuratedRangeHook", abi.encode(m, address(this), base, minF, maxF, uint256(200), uint256(1000), new address[](0)), at
+            "CuratedRangeHook.sol:CuratedRangeHook", abi.encode(m, address(this), base, minF, maxF, uint256(200), uint256(1000), uint256(0), new address[](0)), at
         );
         return CuratedRangeHook(at);
     }

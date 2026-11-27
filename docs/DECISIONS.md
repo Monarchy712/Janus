@@ -278,3 +278,28 @@ Format (from docs/IMPLEMENTATION_PLAN.md): `## ADR-NNN Title — Date — Status
   - Full suite `75 tests passed, 0 failed`; TwinTest still 7,478/7,478 identical.
   - Determinism: see the anchored matrix (ADR-017).
 - **Consequences:** The twin tracks the historical price within the fee band, so strategies see market-like prices after the withdrawal. The arbitrageur's trades are endogenous to the twin, so LVR-type metrics stay labelled REANCHORING. Arb profit is a diagnostic and is never added to LVR.
+
+## ADR-016 Two-sided CuratedRangeHook fee and data-derived BandRebalance margin
+- **Date:** 2026-11-27
+- **Status:** Accepted (supersedes the fee formula and `k` in ADR-012 and the margin in ADR-013)
+- **Decision:**
+  - Fee: `clamp(baseFee + k·(EWMA − EWMA_ref), minFee, maxFee) | OVERRIDE_FEE_FLAG` (signed arithmetic). `EWMA_ref` is a constructor parameter.
+  - `EWMA_ref = 355,669` (1e6-scaled ticks = 0.356 ticks): the **median** of the hook's own integer EWMA (α = 10%) over the 3,742 tape swaps **before benchFrom** (block 64,167,113) — no look-ahead into the benchmark window. Pre-bench EWMA distribution: p10 133,254; p25 207,969; median 355,669; p75 587,390; p90 1,127,692. (ADR-012's "median 0" was a formatting bug in the analysis script; the integer EWMA is never 0 pre-bench.)
+  - `k = 9,000` pips per tick: `(base − min)/(median − p10) = 2,000/0.2224 ≈ 8,992`, rounded. A market as calm as the pre-bench p10 pays `minFee` (500), the median pays `baseFee` (2,500), the p90 about 9,450, and the cap (10,000) binds above EWMA ≈ 1.19 ticks. `minFee` is now reachable; a cold start (EWMA 0) also charges `minFee`.
+  - BandRebalance `margin = 235`: the pre-bench p75 of the maximum |tick change| within 300 blocks (the cooldown) after each swap is **15 ticks** (p50 6, p90 29, p99 80). With half-width `w = 250`, `margin = w − 15 = 235` puts the trigger edge at the p75 excursion. Chosen from pre-bench data, not from benchmark results.
+- **Evidence:** `forge test --match-contract CuratedRangeHookTest` → 8 passed (I-08 fuzz 256 runs with fuzzed `EWMA_ref`; `test_I08_minFeeReachable_twoSided`: cold start charges 500; EWMA = ref charges base; clamps).
+
+## ADR-017 Anchored 2×2 matrix and a gas-metering determinism fix
+- **Date:** 2026-11-27
+- **Status:** Accepted
+- **Finding and fix:** In-process repeated runs differed only in the **last block's cumulative `rebalanceGas`** (72,500,827 vs 72,460,802; every other field of all 3,340 lines identical). Every block's end-of-block work ran inside a per-chunk external self-call (fresh memory) except the last, which ran from `_finish` in the test function's own frame — whose memory had grown during run 1, so memory-expansion gas inside the bracket differed. The last block's arbitrage + strategy step now runs in its own external self-call (`endLastBlock`). After the fix the two runs' raw files are byte-identical.
+- **Evidence** (`forge test --match-contract MatrixTest -vv`, anchored, each cell twice, raw hash + raw file + summary identical; 4 passed; full suite `76 tests passed, 0 failed`):
+
+| runId | fee charged (whole / since bench) | rebalances | fees collected (HYPE / UNI) | uncollected at end | in range | reverts | arb trades | arb volume (HYPE / UNI) | arb profit (UNI) | idle at end (HYPE / UNI) |
+|---|---|---|---|---|---|---|---|---|---|---|
+| fixed-static | 2500 / 2500 | 0 | 0 / 0 | 1.1886 / 17.206 | 2,779/3,339 | 0 | 865 | 887.84 / 11,768.7 | 14.117 | 0 / 0 |
+| fixed-band | 2500 / 2500 | 165 | 0.4006 / 7.074 | 0 / 0 | 3,339/3,339 | 0 | 1,163 | 284.37 / 3,787.8 | 3.178 | 0 / 1,347.297 |
+| curated-static | 500–10,000 / 500–10,000 | 0 | 0 / 0 | 1.6913 / 31.216 | 2,846/3,339 | 0 | 529 | 522.50 / 6,925.0 | 5.085 | 0 / 0 |
+| curated-band | 500–10,000 / 500–10,000 | 105 | 1.0489 / 21.346 | 0.0137 / 0.130 | 3,339/3,339 | 0 | 667 | 293.38 / 3,902.7 | 2.283 | 0 / 1,196.370 |
+
+- **Observations:** anchoring un-pins the price (StaticRange is now out of range in 560 of 3,339 blocks); BandRebalance without inventory swaps drifts to an almost all-UNI idle inventory as the price rises, so its position becomes tiny; the arbitrageur trades in roughly a quarter to a third of blocks.

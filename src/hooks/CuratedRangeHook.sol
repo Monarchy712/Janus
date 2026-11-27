@@ -12,8 +12,9 @@ import {StateLibrary} from "v4-core/src/libraries/StateLibrary.sol";
 
 /// @title CuratedRangeHook
 /// @notice HOOK_SPEC + blueprint CuratedRangeHook, mask 0x08C0 (BEFORE_ADD_LIQUIDITY | BEFORE_SWAP | AFTER_SWAP).
-///         - Volatility-adjusted LP fee: clamp(baseFee + k * EWMA(|tick change per swap|), minFee, maxFee), returned
-///           with OVERRIDE_FEE_FLAG from beforeSwap; the EWMA is updated in afterSwap from the post-swap tick.
+///         - Two-sided volatility-adjusted LP fee (ADR-016): clamp(baseFee + k * (EWMA − EWMA_ref), minFee, maxFee),
+///           EWMA of |tick change per swap|, returned with OVERRIDE_FEE_FLAG from beforeSwap; the EWMA is updated in
+///           afterSwap from the post-swap tick. Calmer than the reference → cheaper; more volatile → dearer.
 ///         - Liquidity adds gated by a curator-managed router allowlist ("grandfathered": background router allowed).
 ///         - A curator-set band; afterSwap emits RebalanceSuggested when the tick leaves it.
 ///         No hookData, no return deltas; the only external reads are PoolManager slot0 (StateLibrary/extsload).
@@ -32,6 +33,7 @@ contract CuratedRangeHook {
     uint24 public immutable maxFee;
     uint256 public immutable kPipsPerTick;
     uint256 public immutable alphaBps;
+    uint256 public immutable ewmaRef; // reference EWMA (1e6-scaled ticks) at which the fee equals baseFee
 
     mapping(address => bool) public allowed;
     bool public bandSet;
@@ -59,6 +61,7 @@ contract CuratedRangeHook {
         uint24 maxFee_,
         uint256 kPipsPerTick_,
         uint256 alphaBps_,
+        uint256 ewmaRef_,
         address[] memory routers
     ) {
         if (minFee_ > maxFee_ || maxFee_ > MAX_LP_FEE || alphaBps_ == 0 || alphaBps_ > 10_000) revert BadParams();
@@ -69,6 +72,7 @@ contract CuratedRangeHook {
         maxFee = maxFee_;
         kPipsPerTick = kPipsPerTick_;
         alphaBps = alphaBps_;
+        ewmaRef = ewmaRef_;
         for (uint256 i; i < routers.length; ++i) allowed[routers[i]] = true;
         Hooks.validateHookPermissions(
             IHooks(address(this)),
@@ -116,10 +120,11 @@ contract CuratedRangeHook {
 
     /// @notice The LP fee the next swap will pay, in pips.
     function currentFee() public view returns (uint24) {
-        uint256 f = baseFee + (kPipsPerTick * ewmaAbsTick) / SCALE;
-        if (f < minFee) f = minFee;
-        if (f > maxFee) f = maxFee;
-        return uint24(f);
+        int256 f = int256(uint256(baseFee))
+            + (int256(kPipsPerTick) * (int256(ewmaAbsTick) - int256(ewmaRef))) / int256(SCALE);
+        if (f < int256(uint256(minFee))) f = int256(uint256(minFee));
+        if (f > int256(uint256(maxFee))) f = int256(uint256(maxFee));
+        return uint24(uint256(f));
     }
 
     function beforeAddLiquidity(address sender, PoolKey calldata, IPoolManager.ModifyLiquidityParams calldata, bytes calldata)
