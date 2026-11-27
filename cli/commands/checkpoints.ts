@@ -1,6 +1,6 @@
-import { readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { decodeFunctionResult, encodeAbiParameters, encodeFunctionData, keccak256, multicall3Abi, type Hex } from "viem";
+import { decodeFunctionResult, encodeAbiParameters, encodeFunctionData, keccak256, multicall3Abi, type AbiParameter, type Hex } from "viem";
 import { STATE_VIEW_ABI } from "../lib/abi.js";
 import { errorMessage, log } from "../lib/log.js";
 import type { Rpc } from "../lib/rpc.js";
@@ -8,6 +8,62 @@ import { Kind, parseLine, type TapeLine } from "../lib/tape.js";
 
 export const MULTICALL3: Hex = "0xca11bde05977b3631167028862be2a173976ca11"; // viem chains/unichain: blockCreated 0
 const BATCH = 250;
+
+// src/types/Checkpoint.sol — ABI layout of checkpoints/NNN.bin
+const CHECKPOINT_ABI: AbiParameter[] = [
+  {
+    type: "tuple",
+    components: [
+      { name: "blockNumber", type: "uint64" },
+      { name: "afterEventIndex", type: "uint64" },
+      { name: "sqrtPriceX96", type: "uint160" },
+      { name: "tick", type: "int24" },
+      { name: "protocolFee", type: "uint24" },
+      { name: "lpFee", type: "uint24" },
+      { name: "liquidity", type: "uint128" },
+      { name: "feeGrowthGlobal0X128", type: "uint256" },
+      { name: "feeGrowthGlobal1X128", type: "uint256" },
+      { name: "ticks", type: "tuple[]", components: [
+        { name: "tick", type: "int24" }, { name: "liquidityGross", type: "uint128" }, { name: "liquidityNet", type: "int128" },
+        { name: "feeGrowthOutside0X128", type: "uint256" }, { name: "feeGrowthOutside1X128", type: "uint256" } ] },
+      { name: "words", type: "tuple[]", components: [{ name: "word", type: "int16" }, { name: "bitmap", type: "uint256" }] },
+      { name: "positions", type: "tuple[]", components: [
+        { name: "owner", type: "address" }, { name: "tickLower", type: "int24" }, { name: "tickUpper", type: "int24" },
+        { name: "salt", type: "bytes32" }, { name: "liquidity", type: "uint128" },
+        { name: "feeGrowthInside0LastX128", type: "uint256" }, { name: "feeGrowthInside1LastX128", type: "uint256" } ] },
+    ],
+  },
+];
+
+type CheckpointJson = {
+  block: string; afterEventIndex: string;
+  slot0: { sqrtPriceX96: string; tick: string; protocolFee: string; lpFee: string };
+  liquidity: string; fg0: string; fg1: string;
+  ticks: { tick: string; liquidityGross: string; liquidityNet: string; feeGrowthOutside0X128: string; feeGrowthOutside1X128: string }[];
+  bitmap: { word: string; bitmap: string }[];
+  positions: { owner: Hex; tickLower: string; tickUpper: string; salt: Hex; liquidity: string; feeGrowthInside0LastX128: string; feeGrowthInside1LastX128: string }[];
+};
+
+/** abi.encode(Checkpoint) for the Solidity replay (src/types/Checkpoint.sol). */
+export function encodeCheckpoint(c: CheckpointJson): Hex {
+  return encodeAbiParameters(CHECKPOINT_ABI, [{
+    blockNumber: BigInt(c.block), afterEventIndex: BigInt(c.afterEventIndex),
+    sqrtPriceX96: BigInt(c.slot0.sqrtPriceX96), tick: Number(c.slot0.tick), protocolFee: Number(c.slot0.protocolFee), lpFee: Number(c.slot0.lpFee),
+    liquidity: BigInt(c.liquidity), feeGrowthGlobal0X128: BigInt(c.fg0), feeGrowthGlobal1X128: BigInt(c.fg1),
+    ticks: c.ticks.map((x) => ({ tick: Number(x.tick), liquidityGross: BigInt(x.liquidityGross), liquidityNet: BigInt(x.liquidityNet), feeGrowthOutside0X128: BigInt(x.feeGrowthOutside0X128), feeGrowthOutside1X128: BigInt(x.feeGrowthOutside1X128) })),
+    words: c.bitmap.map((w) => ({ word: Number(w.word), bitmap: BigInt(w.bitmap) })),
+    positions: c.positions.map((q) => ({ owner: q.owner, tickLower: Number(q.tickLower), tickUpper: Number(q.tickUpper), salt: q.salt, liquidity: BigInt(q.liquidity), feeGrowthInside0LastX128: BigInt(q.feeGrowthInside0LastX128), feeGrowthInside1LastX128: BigInt(q.feeGrowthInside1LastX128) })),
+  }]);
+}
+
+/** checkpoints/NNN.bin per checkpoint and checkpoints/index.bin = abi.encode(uint64[] blocks). */
+export function writeCheckpointBins(tapeDir: string, cps: CheckpointJson[]): void {
+  const dir = join(tapeDir, "checkpoints");
+  mkdirSync(dir, { recursive: true });
+  cps.forEach((c, i) => writeFileSync(join(dir, `${String(i).padStart(3, "0")}.bin`), Buffer.from(encodeCheckpoint(c).slice(2), "hex")));
+  const idx = encodeAbiParameters([{ type: "uint64[]" }], [cps.map((c) => BigInt(c.block))]);
+  writeFileSync(join(dir, "index.bin"), Buffer.from(idx.slice(2), "hex"));
+}
 
 type SvFn = "getSlot0" | "getLiquidity" | "getFeeGrowthGlobals" | "getTickInfo" | "getTickBitmap" | "getPositionInfo";
 interface SvCall {
@@ -155,5 +211,6 @@ export async function buildCheckpoints(rpc: Rpc, tapeDir: string, every = 500) {
     log("checkpoint", { block: p.block, ticks: ticks.length, words: bitmap.length, positions: positions.length, calls: Math.ceil(calls.length / BATCH) });
   }
   writeFileSync(join(tapeDir, "checkpoints.json"), JSON.stringify(out, null, 1) + "\n");
+  writeCheckpointBins(tapeDir, out as CheckpointJson[]);
   return { checkpoints: out.length, every, file: join(tapeDir, "checkpoints.json") };
 }

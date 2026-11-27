@@ -7,6 +7,7 @@ import {PoolIdLibrary, PoolId} from "v4-core/src/types/PoolId.sol";
 import {Currency} from "v4-core/src/types/Currency.sol";
 import {TapeReader} from "../../src/TapeReader.sol";
 import {TapeEvent, TapeKind} from "../../src/types/TapeEvent.sol";
+import {Checkpoint} from "../../src/types/Checkpoint.sol";
 
 /// @notice P2-T2: tapes/fixture was encoded in TypeScript (cli/tools/make-fixture.ts from cli/test/fixtures.ts);
 ///         it must decode identically in Solidity.
@@ -80,6 +81,26 @@ contract TapeReaderTest is Test, TapeReader {
         assertEq(e[6].liquidityDelta, -1e17);
         assertEq(e[6].salt, bytes32(uint256(1)));
         assertEq(e[7].liquidityDelta, 0);
+    }
+
+    /// TS encodeCheckpoint (cli/commands/checkpoints.ts) == Solidity Checkpoint layout.
+    function test_checkpoint_encoding_matchesSolidityStruct() public view {
+        bytes memory raw = vm.readFileBinary("tapes/fixture/checkpoint-sample.bin");
+        Checkpoint memory c = abi.decode(raw, (Checkpoint));
+        assertEq(keccak256(abi.encode(c)), keccak256(raw), "byte-exact");
+        assertEq(c.blockNumber, 104);
+        assertEq(c.afterEventIndex, 7);
+        assertEq(c.tick, -69726);
+        assertEq(c.protocolFee, 409650);
+        assertEq(c.liquidity, 1e18);
+        assertEq(c.feeGrowthGlobal0X128, type(uint128).max);
+        assertEq(c.ticks[0].tick, -887220);
+        assertEq(c.ticks[0].liquidityNet, -10);
+        assertEq(c.words[0].word, -58);
+        assertEq(c.words[0].bitmap, type(uint256).max);
+        assertEq(c.positions[0].owner, 0x4529A01c7A0410167c5740C487A8DE60232617bf);
+        assertEq(c.positions[0].salt, bytes32(uint256(0x2a)));
+        assertEq(c.positions[0].feeGrowthInside1LastX128, 9);
     }
 
     function test_rejects_outOfOrder() public {
