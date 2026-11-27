@@ -97,3 +97,16 @@ Format (from docs/IMPLEMENTATION_PLAN.md): `## ADR-NNN Title — Date — Status
   - #4, #5, #6: Anchored mode and the Arena fallback are cut. JanusTest.sol and Benchmark.t.sol belong to P7-T1. README belongs to P8.
 - **Evidence (file@commit):** user decision, 2026-11-27; docs at `8b177a1`.
 - **Consequences:** Docs not edited in this change (REPOSITORY_STRUCTURE's scripts/ entry, TAPE_FORMAT, CALIBRATION_SPEC, REPLAY_SPEC, STRATEGY_SPEC, METRICS_SPEC, HOOK_SPEC, the blueprint's foundry.toml spec) are superseded by this ADR where they disagree.
+
+## ADR-004 Phase 0 follow-ups
+- **Date:** 2026-11-27
+- **Status:** Accepted
+- **Context:** Licence and tooling facts found in Phase 0 (ADR-001 Consequences), and the cost of scanning Unichain history for logs.
+- **Decision:**
+  1. Mock tokens: stop using solmate MockERC20 (AGPL-3.0-only). `src/mocks/MockToken.sol` (MIT): constructor(name, symbol, decimals), standard ERC20, public `mint(address, uint256)`. Unit-tested; the smoke test uses it.
+  2. LiquidityAmounts: deferred to P5 (own MIT implementation, differential-tested against the v4-core copy, which is UNLICENSED).
+  3. Compiler: keep `via_ir = false` and `optimizer_runs = 200`. Gas metrics are labelled "local EVM, relative to baseline". Switch to via_ir only on stack-too-deep, with a new ADR.
+  4. Log fetching: the shared fetcher starts at the full requested range and halves on any range/result-size error, down to 1 block. It logs successful range sizes and reuses the largest known-good size. (Supersedes the fixed 2,000-block default in ADR-003 #15.)
+  5. Swap counting during validation stops at 30,001 and reports ">30,000".
+- **Evidence (file@commit):** `forge test` → `9 tests passed, 0 failed, 0 skipped` (MockTokenTest 8, SmokeTest 1).
+- **Consequences:** No AGPL code is compiled into Janus tests. Items 4–5 are implemented in P1-T1 (`cli/lib/logs.ts`, `cli/commands/pool-validate.ts`).

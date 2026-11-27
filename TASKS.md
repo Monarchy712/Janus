@@ -9,6 +9,12 @@ Schedule and cuts per ADR-002; see docs/DECISIONS.md.
 - [x] P0-T2 Pin dependencies — owner: Claude — started: 2026-11-27 — done: 2026-11-27 — evidence: `git -C lib/v4-core rev-parse HEAD` → `e50237c43811bd9b526eff40f26772152a42daba`; `grep -rn "struct SwapParams" lib/v4-core/src` → `src/interfaces/IPoolManager.sol:146`; `forge test -vv` → `[PASS] test_smoke_initialize_addLiquidity_swap() (gas: 537083)` / `1 tests passed, 0 failed, 0 skipped`; NOTICE.md; ADR-001
 - [ ] P0-T3 TypeScript scaffold — owner: Claude — started: 2026-11-27 — done: — evidence: `npm ci` → `added 112 packages`; `npm run lint` → no errors; `npm test` → `Test Files 1 passed (1)` / `Tests 2 passed (2)`; package-lock.json generated. OPEN: "Done when CI runs both stacks green" — .github/workflows/ci.yml written but not run (not pushed)
 
+## Phase 0 follow-ups (ADR-004) — Nov 27
+- [x] ADR-004.1 MIT MockToken replaces solmate MockERC20 — owner: Claude — started: 2026-11-27 — done: 2026-11-27 — evidence: `forge test` → MockTokenTest `8 passed; 0 failed`, SmokeTest `[PASS] test_smoke_initialize_addLiquidity_swap()`; `9 tests passed, 0 failed, 0 skipped`
+- [ ] ADR-004.2 LiquidityAmounts own MIT implementation — deferred to P5
+- [ ] ADR-004.4 Adaptive log fetcher (full range, halve to 1 block, reuse largest good size) — owner: Claude — in P1-T1
+- [ ] ADR-004.5 Swap count capped at 30,001 (">30,000") — owner: Claude — in P1-T1
+
 ## P1 Pool selection and tape — Nov 27 (T1), Nov 28 (T2/T3)
 - [ ] P1-T1 Pool validation and RPC probe — owner: — started: — done: — evidence:
 - [ ] P1-T2 Tape builder — owner: — started: — done: — evidence:

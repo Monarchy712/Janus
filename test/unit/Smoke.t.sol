@@ -13,7 +13,7 @@ import {TickMath} from "v4-core/src/libraries/TickMath.sol";
 import {StateLibrary} from "v4-core/src/libraries/StateLibrary.sol";
 import {PoolSwapTest} from "v4-core/src/test/PoolSwapTest.sol";
 import {PoolModifyLiquidityTest} from "v4-core/src/test/PoolModifyLiquidityTest.sol";
-import {MockERC20} from "solmate/src/test/utils/mocks/MockERC20.sol";
+import {MockToken} from "../../src/mocks/MockToken.sol";
 
 /// @notice P0-T2 smoke test: the v4.0.0 pin compiles and a hookless pool can be
 ///         initialised, given liquidity once and swapped once.
@@ -32,11 +32,11 @@ contract SmokeTest is Test {
         swapRouter = new PoolSwapTest(IPoolManager(address(manager)));
         lpRouter = new PoolModifyLiquidityTest(IPoolManager(address(manager)));
 
-        MockERC20 a = new MockERC20("Token A", "A", 18);
-        MockERC20 b = new MockERC20("Token B", "B", 18);
-        (MockERC20 t0, MockERC20 t1) = address(a) < address(b) ? (a, b) : (b, a);
+        MockToken a = new MockToken("Token A", "A", 18);
+        MockToken b = new MockToken("Token B", "B", 18);
+        (MockToken t0, MockToken t1) = address(a) < address(b) ? (a, b) : (b, a);
         for (uint256 i; i < 2; ++i) {
-            MockERC20 t = i == 0 ? t0 : t1;
+            MockToken t = i == 0 ? t0 : t1;
             t.mint(address(this), 1e30);
             t.approve(address(swapRouter), type(uint256).max);
             t.approve(address(lpRouter), type(uint256).max);
