@@ -73,7 +73,7 @@ Schedule and cuts per ADR-002; see docs/DECISIONS.md.
 - [x] Discovery on Base — owner: Claude — done: 2026-11-28 — evidence: reports/discovery-base.json: 20,766 Initialize, 1,335 hookless static ERC20 pools, 1,134 with a non-zero protocol fee, 1 qualifying (WETH/VIOR 0.01%, 2,709 swaps, 2,686 under pf)
 - [x] Pool 2 validate / ADR-025 / tape / checkpoints — owner: Claude — done: 2026-11-28 — evidence: validation pass (window pre-check, 23 probes); tape 2,712 events, tapeHash 0x8d91e327…61b9, verify ok offline and --rpc; 6 checkpoints (pf 102,425)
 - [x] Pool 2 calibration — owner: Claude — done: 2026-11-28 — evidence: `calibrate --tape tapes/0xa06fe0ab…52ea` → 2,709 swaps EXACT_IN 2,709, FAIL 0 (FEE_STATE 0), 6/6 checkpoints (protocolFee 102,425 compared), runsCompared 2, raw hash 0xbec8aef1…99f1; 2,686 swaps under a non-zero directional protocol fee (1,469 zeroForOne, 1,217 oneForZero), all with event fee 125 = combined fee
-- [ ] Pool 2 FixedFeeHook twin
+- [x] Pool 2 FixedFeeHook twin — owner: Claude — done: 2026-11-28 — evidence: `JANUS_TAPE_DIR=tapes/0xa06fe0ab…52ea forge test --match-contract TwinTest -vv` → swaps identical 2,709/2,709 (incl. the combined fee 125 under pf), 6/6 checkpoints (incl. protocolFee), twin rawHash = calibration 0xbec8aef1…99f1; PoolId 0x476e2b77…4bcf and hook differ
 - [x] ADR-026 combined-fee band + protocol share in the identity — owner: Claude — done: 2026-11-28 — evidence: AnchorTest 11 passed (2 new, directional pf); npm test 78 passed; pool 1 raw exports byte-identical to v0.1.0-uhi11, calibration 0x2191f069…a311, twin 7,478, anchored 0 arb trades, identity 0 violations; canonical 0xc182aa3c…2076
 - [ ] Pool 2 benchmark (derived parameters)
 - [ ] Docs, fast clone check, merge, v0.2.0-uhi11
