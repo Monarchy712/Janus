@@ -78,7 +78,7 @@ export function buildProgram(): Command {
       run(async () => {
         chainArg(o.chain);
         const id = poolArg(o.pool);
-        const r = await validatePool(makeRpc(rpcUrlFromEnv()), id, newFetcherState());
+        const r = await validatePool(makeRpc(rpcUrlFromEnv()), id, newFetcherState(), { cacheDir: ".cache" });
         writeJson(o.out ?? `reports/validation/${id}.json`, r);
         process.stdout.write(JSON.stringify(r, null, 2) + "\n");
         if (r.archive && !r.archive.ok) return ExitCode.RPC_CAPABILITY;

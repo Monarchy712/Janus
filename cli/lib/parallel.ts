@@ -18,12 +18,16 @@ export interface ParallelOptions {
   sleep?: (ms: number) => Promise<void>;
   /** max window size; default: the fetcher's largest known-good size */
   windowSize?: bigint;
+  /** "desc" processes the newest windows first (capped counts finish sooner on active pools). Default "asc". */
+  order?: "asc" | "desc";
 }
 
 export interface ParallelResult {
   logs: RawLog[];
   truncated: boolean;
   coveredTo: bigint;
+  /** lowest block of the completed range (== fromBlock unless a desc fetch stopped at the cap) */
+  coveredFrom: bigint;
   /** completed windows in ascending order — the range ledger */
   ledger: { from: bigint; to: bigint; logs: number; cached: boolean }[];
   concurrency: { initial: number; min: number; final: number };
@@ -60,6 +64,7 @@ export async function fetchLogsParallel(
     logs: [],
     truncated: false,
     coveredTo: fromBlock - 1n,
+    coveredFrom: fromBlock,
     ledger: [],
     concurrency: { initial, min: initial, final: initial },
     rateLimits: 0,
@@ -76,6 +81,7 @@ export async function fetchLogsParallel(
   const size = opts.windowSize ?? state.knownGood ?? 1_000n;
   const windows: { from: bigint; to: bigint }[] = [];
   for (let f = fromBlock; f <= toBlock; f += size) windows.push({ from: f, to: f + size - 1n > toBlock ? toBlock : f + size - 1n });
+  if (opts.order === "desc") windows.reverse();
 
   if (windows.length > 500) {
     const msg = `[${label}] estimated ${windows.length} eth_getLogs calls over blocks ${fromBlock}-${toBlock} (${toBlock - fromBlock + 1n} blocks, window ${size}), concurrency ${initial}`;
@@ -151,19 +157,22 @@ export async function fetchLogsParallel(
   if (stallErr) throw stallErr;
   advancePrefix();
 
+  const done_: { w: { from: bigint; to: bigint }; ls: RawLog[]; cached: boolean }[] = [];
+  for (let i = 0; i < prefix; i++) done_.push({ w: windows[i] as { from: bigint; to: bigint }, ls: results[i] as RawLog[], cached: cachedFlags[i] ?? false });
+  done_.sort((a, b) => (a.w.from < b.w.from ? -1 : 1));
   const logs: RawLog[] = [];
   const ledger: ParallelResult["ledger"] = [];
-  for (let i = 0; i < prefix; i++) {
-    const ls = results[i] as RawLog[];
-    logs.push(...ls);
-    const w = windows[i] as { from: bigint; to: bigint };
-    ledger.push({ from: w.from, to: w.to, logs: ls.length, cached: cachedFlags[i] ?? false });
+  for (const d of done_) {
+    logs.push(...d.ls);
+    ledger.push({ from: d.w.from, to: d.w.to, logs: d.ls.length, cached: d.cached });
   }
-  const coveredTo = prefix > 0 ? (windows[prefix - 1] as { to: bigint }).to : fromBlock - 1n;
+  const coveredTo = ledger.length ? (ledger[ledger.length - 1] as { to: bigint }).to : fromBlock - 1n;
+  const coveredFrom = ledger.length ? (ledger[0] as { from: bigint }).from : toBlock + 1n;
   return {
     logs,
-    truncated: coveredTo < toBlock,
+    truncated: prefix < windows.length,
     coveredTo,
+    coveredFrom,
     ledger,
     concurrency: { initial, min: minUsed, final: allowed },
     rateLimits: state.rateLimits - rlBefore,

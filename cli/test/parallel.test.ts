@@ -29,6 +29,20 @@ describe("fetchLogsParallel", () => {
     expect(r.logs.length).toBeLessThan(3_000);
   });
 
+  it("desc order: newest windows first, logs still returned ascending, cap stops early", async () => {
+    const st = newFetcherState();
+    const r = await fetchLogsParallel(mockChain(logs, { finalized: 2_999n, maxRange: 100n }), filter, 0n, 2_999n, st, { cap: 250, order: "desc" });
+    expect(r.truncated).toBe(true);
+    expect(r.coveredTo).toBe(2_999n);
+    expect(r.coveredFrom).toBeGreaterThan(2_000n);
+    const bns = r.logs.map((l) => Number(BigInt(l.blockNumber)));
+    expect(bns).toEqual([...bns].sort((a, b) => a - b));
+    expect(bns[0]).toBe(Number(r.coveredFrom));
+    const full = await fetchLogsParallel(mockChain(logs, { finalized: 2_999n, maxRange: 100n }), filter, 0n, 2_999n, newFetcherState(), { order: "desc" });
+    expect(full.logs).toHaveLength(3_000);
+    expect(full.truncated).toBe(false);
+  });
+
   it("drops concurrency on repeated rate limits", async () => {
     const rpc = mockChain(logs, { finalized: 2_999n, maxRange: 100n });
     const inner = rpc.getLogs;

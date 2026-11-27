@@ -5,6 +5,7 @@ import { finalizedBlock } from "../lib/finality.js";
 import { findInitializeBlock } from "../lib/initsearch.js";
 import { type FetcherState } from "../lib/logs.js";
 import { fetchLogsParallel } from "../lib/parallel.js";
+import { fsWindowCache } from "../lib/cache.js";
 import { decodePoolLog, lower, poolIdOf, type PoolKey } from "../lib/pool.js";
 import type { Hex, RawLog, Rpc } from "../lib/rpc.js";
 
@@ -102,7 +103,7 @@ export async function probeArchive(rpc: Rpc, chainId: number, poolId: Hex, block
   }
 }
 
-export async function validatePool(rpc: Rpc, poolId: Hex, state: FetcherState): Promise<ValidationResult> {
+export async function validatePool(rpc: Rpc, poolId: Hex, state: FetcherState, opts: { cacheDir?: string } = {}): Promise<ValidationResult> {
   poolId = lower(poolId);
   const checks: Check[] = [];
   const add = (name: string, pass: boolean, detail: string) => {
@@ -210,7 +211,13 @@ export async function validatePool(rpc: Rpc, poolId: Hex, state: FetcherState): 
     initBlock,
     finalized,
     state,
-    { cap: SWAP_CAP, countTopic: TOPIC.SWAP, label: `count ${poolId.slice(0, 10)}` },
+    {
+      cap: SWAP_CAP,
+      countTopic: TOPIC.SWAP,
+      label: `count ${poolId.slice(0, 10)}`,
+      order: "desc", // newest first: a capped count finishes sooner; an uncapped count is exact either way
+      cache: opts.cacheDir ? fsWindowCache(`${opts.cacheDir}/${poolId}/swap-pfee`) : undefined,
+    },
   );
   res.logFetch.concurrency = counted.concurrency;
   const swaps = counted.logs.filter((l) => l.topics[0] === TOPIC.SWAP).length;
@@ -219,7 +226,7 @@ export async function validatePool(rpc: Rpc, poolId: Hex, state: FetcherState): 
   res.swapCount = res.swapCountCapped ? `>${SWAP_MAX}` : String(swaps);
   res.protocolFeeUpdatedCount = String(pfees);
   res.protocolFeeUpdatedCountComplete = !counted.truncated;
-  log("validate.counts", { poolId, swaps: res.swapCount, pfees, coveredTo: counted.coveredTo });
+  log("validate.counts", { poolId, swaps: res.swapCount, pfees, coveredFrom: counted.coveredFrom, coveredTo: counted.coveredTo });
 
   const inWindow = !res.swapCountCapped && swaps >= SWAP_MIN && swaps <= SWAP_MAX;
   finish();
