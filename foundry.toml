@@ -4,6 +4,9 @@ test = "test"
 # ADR-020: examples/ is compiled as the Foundry script directory so configured hooks there need no harness edits
 script = "examples"
 libs = ["lib"]
+# ADR-023: use exactly remappings.txt. Auto-detected remappings depend on which nested submodules are checked out
+# and end up in compiler metadata (and so in every bytecode hash), making builds differ between clone methods.
+auto_detect_remappings = false
 solc_version = "0.8.26"
 evm_version = "cancun"
 optimizer = true
