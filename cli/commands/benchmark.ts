@@ -5,7 +5,7 @@ import Ajv2020Module from "ajv/dist/2020.js";
 import { keccak256, stringToBytes, type Hex } from "viem";
 import { canonicalHash } from "../lib/canonical.js";
 import { log } from "../lib/log.js";
-import { computeSegment, headline, type Headline, type Metrics } from "../metrics/compute.js";
+import { arbIdentity, computeSegment, headline, type Headline, type IdentityReport, type Metrics } from "../metrics/compute.js";
 import { readRaw } from "../metrics/raw.js";
 import { VERSION } from "../version.js";
 
@@ -85,6 +85,16 @@ export function runForge(cfg: BenchCfg, run: RunCfg): void {
 
 const SEGMENTS = ["full", "preWithdrawal", "postWithdrawal"] as const;
 
+/** ADR-019 identity report as decimal strings (token1 wei at the historical price). */
+function identityJson(i: IdentityReport) {
+  return {
+    rule: "per token: arb delta + LP ex-fee change + LP owed-fee change = dust, |dust| <= 9n+3 wei; valued: LP ex-fee loss = arb net profit + fees paid",
+    arbBlocks: String(i.arbBlocks), violations: String(i.violations), maxAbsDustWei: i.maxAbsDust.toString(),
+    lpExFeeLoss: i.lpExFeeLoss.toString(), arbNetProfit: i.arbNetProfit.toString(), arbFeesPaid: i.arbFeesPaid.toString(),
+    arbGrossProfit: i.arbGrossProfit.toString(), valuedResidualWei: i.valuedResidual.toString(), maxAbsBlockResidualWei: i.maxAbsBlockResidual.toString(),
+  };
+}
+
 export function computeResults(cfg: BenchCfg) {
   const tapeName = basename(cfg.tape);
   const meta = JSON.parse(readFileSync(join(cfg.tape, "meta.json"), "utf8"));
@@ -100,7 +110,9 @@ export function computeResults(cfg: BenchCfg) {
       preWithdrawal: computeSegment(recs, { ...base, from: bench, to: w - 1n, isFullWindow: true }),
       postWithdrawal: computeSegment(recs, { ...base, from: w, to: toBlock, isFullWindow: false }),
     };
-    return { run, header, bind, metrics };
+    const identity = arbIdentity(recs);
+    if (identity.violations > 0) throw new Error(`run ${run.id}: ${identity.violations} arbitrage blocks break the accounting identity (ADR-019)`);
+    return { run, header, bind, metrics, identity };
   });
   const headlines: Headline[] = [];
   for (const c of runs) {
@@ -156,6 +168,7 @@ export function buildTearsheet(cfg: BenchCfg, res: ReturnType<typeof computeResu
         fidelity,
         rawExportHash: r.bind.rawExportHash,
         labels: r.header.labels,
+        arbAccountingIdentity: identityJson(r.identity),
         metrics: flat,
       };
     }),
@@ -189,7 +202,10 @@ export function runBenchmark(configPath: string, opts: { skipForge?: boolean } =
   const results = {
     schema: "janus.results/0.1",
     config: cfg,
-    runs: res.runs.map((r) => ({ id: r.run.id, hook: r.run.hook, strategy: r.run.strategy, labels: r.header.labels, bindings: r.bind, metrics: r.metrics })),
+    runs: res.runs.map((r) => ({
+      id: r.run.id, hook: r.run.hook, strategy: r.run.strategy, labels: r.header.labels, bindings: r.bind, metrics: r.metrics,
+      arbAccountingIdentity: identityJson(r.identity),
+    })),
     headlines: res.headlines,
   };
   writeFileSync("reports/results.json", JSON.stringify(results, null, 2) + "\n");

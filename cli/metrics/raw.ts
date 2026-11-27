@@ -44,6 +44,18 @@ export interface Rec {
   fg0: bigint;
   fg1: bigint;
   p18: bigint;
+  stratPre0: bigint; // strategy position amounts after the block's historical events, before arbitrage
+  stratPre1: bigint;
+  stratPost0: bigint; // after arbitrage, before the strategy step
+  stratPost1: bigint;
+  arbDH0: bigint; // all LPs' ex-fee holdings change from the arb trade
+  arbDH1: bigint;
+  arbDF0: bigint; // all LPs' owed-fee change from the arb trade
+  arbDF1: bigint;
+  arbDust0: bigint; // a + ΔH + ΔF (pool rounding)
+  arbDust1: bigint;
+  arbLpN: bigint;
+  arbFeeAmount: bigint;
 }
 
 export const E18 = 10n ** 18n;
@@ -68,6 +80,9 @@ export function readRaw(path: string): { header: RawHeader; recs: Rec[] } {
       unc1: b("feesUncollected1"), inRange: o["inRange"] === true, rebalances: b("rebalances"), rebalanceGas: b("rebalanceGas"),
       hookGasSwaps: b("hookGasSwaps"), reverts: b("reverts"), arbA0: b("arbA0"), arbA1: b("arbA1"), arbProfit: b("arbProfit"),
       histSqrtP, fg0: b("fg0"), fg1: b("fg1"), p18: priceE18(histSqrtP),
+      stratPre0: b("stratPreArb0"), stratPre1: b("stratPreArb1"), stratPost0: b("stratPostArb0"), stratPost1: b("stratPostArb1"),
+      arbDH0: b("arbLpDH0"), arbDH1: b("arbLpDH1"), arbDF0: b("arbLpDF0"), arbDF1: b("arbLpDF1"), arbDust0: b("arbDust0"),
+      arbDust1: b("arbDust1"), arbLpN: b("arbLpPositions"), arbFeeAmount: b("arbFeeAmount"),
     };
   });
   return { header, recs };

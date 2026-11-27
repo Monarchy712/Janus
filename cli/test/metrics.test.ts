@@ -4,11 +4,16 @@ import { E18, priceE18, type Rec } from "../metrics/raw.js";
 
 const z = 0n;
 function rec(o: Partial<Rec>): Rec {
-  return {
+  const r: Rec = {
     bn: 0n, sqrtP: z, tick: z, poolLiq: z, posLiq: 1n, amt0: z, amt1: z, idle0: z, idle1: z, fees0Cum: z, fees1Cum: z, unc0: z,
     unc1: z, inRange: true, rebalances: z, rebalanceGas: z, hookGasSwaps: z, reverts: z, arbA0: z, arbA1: z, arbProfit: z,
-    histSqrtP: z, fg0: z, fg1: z, p18: z, ...o,
+    histSqrtP: z, fg0: z, fg1: z, p18: z, stratPre0: z, stratPre1: z, stratPost0: z, stratPost1: z, arbDH0: z, arbDH1: z,
+    arbDF0: z, arbDF1: z, arbDust0: z, arbDust1: z, arbLpN: z, arbFeeAmount: z, ...o,
   };
+  // no arbitrage unless stated: the strategy's pre/post-arb amounts are its end-of-block amounts
+  if (o.stratPre0 === undefined) [r.stratPre0, r.stratPre1] = [r.amt0, r.amt1];
+  if (o.stratPost0 === undefined) [r.stratPost0, r.stratPost1] = [r.stratPre0, r.stratPre1];
+  return r;
 }
 const opts = { from: 0n, to: 10n, budget0: 0n, budget1: 0n, gasPriceWei: 1n, isFullWindow: true };
 const D = (x: number) => BigInt(Math.round(x * 1e6)) * 10n ** 12n; // decimal → 1e18 fixed point (exact for these)
@@ -26,6 +31,22 @@ describe("U-09 metrics on hand-computed fixtures", () => {
     // HODL 0.1·61,000 = 6,100 vs ex-fee position 6,098.4 → IL 1.6; net PnL = 6,098.4 + 2 − 6,100 = 0.4
     expect(mt["ilVsHodl"]?.value).toBe(D(1.6).toString());
     expect(mt["netLpPnl"]?.value).toBe(D(0.4).toString());
+    // decomposition: no arbitrage and no strategy step, so the whole LVR comes from historical trades
+    expect(mt["lvrFromHistoricalTrades"]?.value).toBe(D(1.6).toString());
+    expect(mt["lvrFromArbitrage"]?.value).toBe("0");
+    expect(mt["lvrDecompositionResidual"]?.value).toBe("0");
+  });
+
+  it("attributes an arbitrage trade's inventory change to lvrFromArbitrage", () => {
+    // block 2: historical trades move the position from 0.1 to 0.095 token0; the arbitrage then moves it to 0.09
+    const r0 = rec({ bn: 1n, amt0: D(0.1), amt1: 0n, p18: D(60_000) });
+    const r1 = rec({ bn: 2n, amt0: D(0.09), amt1: D(608.4), stratPre0: D(0.095), stratPre1: D(303.2), stratPost0: D(0.09), stratPost1: D(608.4), p18: D(61_000) });
+    const mt = computeSegment([r0, r1], { ...opts, budget0: D(0.1) });
+    // hist: −(−0.005·61,000 + 303.2) = 1.8 ; arb: −(−0.005·61,000 + 305.2) = −0.2 ; total 1.6 = the LVR proxy
+    expect(mt["lvrFromHistoricalTrades"]?.value).toBe(D(1.8).toString());
+    expect(mt["lvrFromArbitrage"]?.value).toBe((-D(0.2)).toString());
+    expect(mt["lvrProxy"]?.value).toBe(D(1.6).toString());
+    expect(mt["lvrDecompositionResidual"]?.value).toBe("0");
   });
 
   it("values fees per block, counts time in range, missed fees, idle share and markouts", () => {

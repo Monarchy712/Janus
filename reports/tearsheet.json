@@ -2,7 +2,7 @@
   "schema": "janus.tearsheet/0.1",
   "tool": {
     "version": "0.1.0",
-    "gitCommit": "d35c37c49cb9f2f354728a922ff83f474cc038cd",
+    "gitCommit": "fb0c950bf68456a13bd73916a57466502adc6660",
     "forgeVersion": "forge Version: 1.9.0",
     "solc": "0.8.26",
     "v4CorePin": "v4.0.0@e50237c43811bd9b526eff40f26772152a42daba",
@@ -77,13 +77,25 @@
         "checkpointMismatches": "0",
         "calibrationRawHash": "0x2191f0698042d455822bdeed88b431e8ad8139c8cd64247c6c9fc38ea8e8a311"
       },
-      "rawExportHash": "0x18f3d29a285c10a7ec83f832016cfd45644ee7390dd32e42551aa97bd96bb733",
+      "rawExportHash": "0xba6e4c5602ab1e4391fc739417445c744605db32aca9beef702d988b56ebcf0f",
       "labels": {
         "counterfactual": true,
         "orderFlowFixed": true,
         "anchored": true,
         "backgroundLiquidityExogenous": true,
         "referencePriceEndogenous": true
+      },
+      "arbAccountingIdentity": {
+        "rule": "per token: arb delta + LP ex-fee change + LP owed-fee change = dust, |dust| <= 9n+3 wei; valued: LP ex-fee loss = arb net profit + fees paid",
+        "arbBlocks": "865",
+        "violations": "0",
+        "maxAbsDustWei": "3",
+        "lpExFeeLoss": "43513036015271358671",
+        "arbNetProfit": "14117164905192110727",
+        "arbFeesPaid": "29395871110079247678",
+        "arbGrossProfit": "43513036015271358405",
+        "valuedResidualWei": "266",
+        "maxAbsBlockResidualWei": "1"
       },
       "metrics": {
         "full.lpFees0": {
@@ -162,7 +174,7 @@
           "label": "EXACT"
         },
         "full.swapGas": {
-          "value": "292844694",
+          "value": "331586927",
           "unit": "gas (local EVM)",
           "label": "EXACT"
         },
@@ -190,6 +202,26 @@
           "value": "-47541215707076029172",
           "unit": "token1 wei (UNI)",
           "label": "ESTIMATED"
+        },
+        "full.lvrFromHistoricalTrades": {
+          "value": "2256004616162511640",
+          "unit": "token1 wei (UNI)",
+          "label": "REANCHORING"
+        },
+        "full.lvrFromArbitrage": {
+          "value": "42119024191841669827",
+          "unit": "token1 wei (UNI)",
+          "label": "REANCHORING"
+        },
+        "full.lvrFromStrategySteps": {
+          "value": "0",
+          "unit": "token1 wei (UNI)",
+          "label": "REANCHORING"
+        },
+        "full.lvrDecompositionResidual": {
+          "value": "67",
+          "unit": "token1 wei (UNI), integer rounding",
+          "label": "EXACT"
         },
         "full.diag_arbProfit": {
           "value": "14117164905192110539",
@@ -277,7 +309,7 @@
           "label": "EXACT"
         },
         "preWithdrawal.swapGas": {
-          "value": "98184262",
+          "value": "103251301",
           "unit": "gas (local EVM)",
           "label": "EXACT"
         },
@@ -305,6 +337,26 @@
           "value": "-608777200626794565",
           "unit": "token1 wei (UNI)",
           "label": "ESTIMATED"
+        },
+        "preWithdrawal.lvrFromHistoricalTrades": {
+          "value": "210762722976399212",
+          "unit": "token1 wei (UNI)",
+          "label": "REANCHORING"
+        },
+        "preWithdrawal.lvrFromArbitrage": {
+          "value": "0",
+          "unit": "token1 wei (UNI)",
+          "label": "REANCHORING"
+        },
+        "preWithdrawal.lvrFromStrategySteps": {
+          "value": "0",
+          "unit": "token1 wei (UNI)",
+          "label": "REANCHORING"
+        },
+        "preWithdrawal.lvrDecompositionResidual": {
+          "value": "-11",
+          "unit": "token1 wei (UNI), integer rounding",
+          "label": "EXACT"
         },
         "preWithdrawal.diag_arbProfit": {
           "value": "0",
@@ -392,7 +444,7 @@
           "label": "EXACT"
         },
         "postWithdrawal.swapGas": {
-          "value": "194660432",
+          "value": "228335626",
           "unit": "gas (local EVM)",
           "label": "EXACT"
         },
@@ -420,6 +472,26 @@
           "value": "-46932438506449234607",
           "unit": "token1 wei (UNI)",
           "label": "ESTIMATED"
+        },
+        "postWithdrawal.lvrFromHistoricalTrades": {
+          "value": "2045241893186112428",
+          "unit": "token1 wei (UNI)",
+          "label": "REANCHORING"
+        },
+        "postWithdrawal.lvrFromArbitrage": {
+          "value": "42119024191841669827",
+          "unit": "token1 wei (UNI)",
+          "label": "REANCHORING"
+        },
+        "postWithdrawal.lvrFromStrategySteps": {
+          "value": "0",
+          "unit": "token1 wei (UNI)",
+          "label": "REANCHORING"
+        },
+        "postWithdrawal.lvrDecompositionResidual": {
+          "value": "78",
+          "unit": "token1 wei (UNI), integer rounding",
+          "label": "EXACT"
         },
         "postWithdrawal.diag_arbProfit": {
           "value": "14117164905192110539",
@@ -476,13 +548,25 @@
         "checkpointMismatches": "0",
         "calibrationRawHash": "0x2191f0698042d455822bdeed88b431e8ad8139c8cd64247c6c9fc38ea8e8a311"
       },
-      "rawExportHash": "0x24d588ca9d76ef527f1d842775a6e4e3914a77a5a73309780dfc60142da79675",
+      "rawExportHash": "0x5ee753d2c2e991b691cfceeca6094789589fc4faa7cfaaa512b94e1eaaa4e7c0",
       "labels": {
         "counterfactual": true,
         "orderFlowFixed": true,
         "anchored": true,
         "backgroundLiquidityExogenous": true,
         "referencePriceEndogenous": true
+      },
+      "arbAccountingIdentity": {
+        "rule": "per token: arb delta + LP ex-fee change + LP owed-fee change = dust, |dust| <= 9n+3 wei; valued: LP ex-fee loss = arb net profit + fees paid",
+        "arbBlocks": "1163",
+        "violations": "0",
+        "maxAbsDustWei": "3",
+        "lpExFeeLoss": "12643599734738026942",
+        "arbNetProfit": "3178183919328368573",
+        "arbFeesPaid": "9465415815409657983",
+        "arbGrossProfit": "12643599734738026556",
+        "valuedResidualWei": "386",
+        "maxAbsBlockResidualWei": "1"
       },
       "metrics": {
         "full.lpFees0": {
@@ -536,12 +620,12 @@
           "label": "EXACT"
         },
         "full.rebalanceGas": {
-          "value": "74137551",
+          "value": "89578178",
           "unit": "gas (local EVM)",
           "label": "EXACT"
         },
         "full.rebalanceCostWei": {
-          "value": "74137551000000",
+          "value": "89578178000000",
           "unit": "wei of ETH at config gasPriceWei",
           "label": "ESTIMATED"
         },
@@ -561,7 +645,7 @@
           "label": "EXACT"
         },
         "full.swapGas": {
-          "value": "294611675",
+          "value": "338142153",
           "unit": "gas (local EVM)",
           "label": "EXACT"
         },
@@ -589,6 +673,26 @@
           "value": "-13259243904937094842",
           "unit": "token1 wei (UNI)",
           "label": "ESTIMATED"
+        },
+        "full.lvrFromHistoricalTrades": {
+          "value": "2300785271267706254",
+          "unit": "token1 wei (UNI)",
+          "label": "REANCHORING"
+        },
+        "full.lvrFromArbitrage": {
+          "value": "11164983933401387715",
+          "unit": "token1 wei (UNI)",
+          "label": "REANCHORING"
+        },
+        "full.lvrFromStrategySteps": {
+          "value": "2306",
+          "unit": "token1 wei (UNI)",
+          "label": "REANCHORING"
+        },
+        "full.lvrDecompositionResidual": {
+          "value": "97",
+          "unit": "token1 wei (UNI), integer rounding",
+          "label": "EXACT"
         },
         "full.diag_arbProfit": {
           "value": "3178183919328368406",
@@ -651,12 +755,12 @@
           "label": "EXACT"
         },
         "preWithdrawal.rebalanceGas": {
-          "value": "5063217",
+          "value": "5346489",
           "unit": "gas (local EVM)",
           "label": "EXACT"
         },
         "preWithdrawal.rebalanceCostWei": {
-          "value": "5063217000000",
+          "value": "5346489000000",
           "unit": "wei of ETH at config gasPriceWei",
           "label": "ESTIMATED"
         },
@@ -676,7 +780,7 @@
           "label": "EXACT"
         },
         "preWithdrawal.swapGas": {
-          "value": "98463379",
+          "value": "103500234",
           "unit": "gas (local EVM)",
           "label": "EXACT"
         },
@@ -704,6 +808,26 @@
           "value": "-364829722319594992",
           "unit": "token1 wei (UNI)",
           "label": "ESTIMATED"
+        },
+        "preWithdrawal.lvrFromHistoricalTrades": {
+          "value": "155781957714623308",
+          "unit": "token1 wei (UNI)",
+          "label": "REANCHORING"
+        },
+        "preWithdrawal.lvrFromArbitrage": {
+          "value": "0",
+          "unit": "token1 wei (UNI)",
+          "label": "REANCHORING"
+        },
+        "preWithdrawal.lvrFromStrategySteps": {
+          "value": "179",
+          "unit": "token1 wei (UNI)",
+          "label": "REANCHORING"
+        },
+        "preWithdrawal.lvrDecompositionResidual": {
+          "value": "-7",
+          "unit": "token1 wei (UNI), integer rounding",
+          "label": "EXACT"
         },
         "preWithdrawal.diag_arbProfit": {
           "value": "0",
@@ -766,12 +890,12 @@
           "label": "EXACT"
         },
         "postWithdrawal.rebalanceGas": {
-          "value": "69074334",
+          "value": "84231689",
           "unit": "gas (local EVM)",
           "label": "EXACT"
         },
         "postWithdrawal.rebalanceCostWei": {
-          "value": "69074334000000",
+          "value": "84231689000000",
           "unit": "wei of ETH at config gasPriceWei",
           "label": "ESTIMATED"
         },
@@ -791,7 +915,7 @@
           "label": "EXACT"
         },
         "postWithdrawal.swapGas": {
-          "value": "196148296",
+          "value": "234641919",
           "unit": "gas (local EVM)",
           "label": "EXACT"
         },
@@ -819,6 +943,26 @@
           "value": "-12894414182617499850",
           "unit": "token1 wei (UNI)",
           "label": "ESTIMATED"
+        },
+        "postWithdrawal.lvrFromHistoricalTrades": {
+          "value": "2145003313553082946",
+          "unit": "token1 wei (UNI)",
+          "label": "REANCHORING"
+        },
+        "postWithdrawal.lvrFromArbitrage": {
+          "value": "11164983933401387715",
+          "unit": "token1 wei (UNI)",
+          "label": "REANCHORING"
+        },
+        "postWithdrawal.lvrFromStrategySteps": {
+          "value": "2127",
+          "unit": "token1 wei (UNI)",
+          "label": "REANCHORING"
+        },
+        "postWithdrawal.lvrDecompositionResidual": {
+          "value": "104",
+          "unit": "token1 wei (UNI), integer rounding",
+          "label": "EXACT"
         },
         "postWithdrawal.diag_arbProfit": {
           "value": "3178183919328368406",
@@ -878,13 +1022,25 @@
         "checkpointMismatches": "0",
         "calibrationRawHash": "0x2191f0698042d455822bdeed88b431e8ad8139c8cd64247c6c9fc38ea8e8a311"
       },
-      "rawExportHash": "0xe2867b21a5f91375633d24ab8e883a1c6416c607b956a02887c6c557546018a2",
+      "rawExportHash": "0x9d67e77122ec8fb73b274a478773db7b5b670f0951ce109c183617e7247a6681",
       "labels": {
         "counterfactual": true,
         "orderFlowFixed": true,
         "anchored": true,
         "backgroundLiquidityExogenous": true,
         "referencePriceEndogenous": true
+      },
+      "arbAccountingIdentity": {
+        "rule": "per token: arb delta + LP ex-fee change + LP owed-fee change = dust, |dust| <= 9n+3 wei; valued: LP ex-fee loss = arb net profit + fees paid",
+        "arbBlocks": "529",
+        "violations": "0",
+        "maxAbsDustWei": "3",
+        "lpExFeeLoss": "52118542821456455620",
+        "arbNetProfit": "5084518082962256491",
+        "arbFeesPaid": "47034024738494198968",
+        "arbGrossProfit": "52118542821456455459",
+        "valuedResidualWei": "161",
+        "maxAbsBlockResidualWei": "1"
       },
       "metrics": {
         "full.lpFees0": {
@@ -963,7 +1119,7 @@
           "label": "EXACT"
         },
         "full.swapGas": {
-          "value": "310412607",
+          "value": "346233040",
           "unit": "gas (local EVM)",
           "label": "EXACT"
         },
@@ -991,6 +1147,26 @@
           "value": "-54293100207854184986",
           "unit": "token1 wei (UNI)",
           "label": "ESTIMATED"
+        },
+        "full.lvrFromHistoricalTrades": {
+          "value": "2873962179441340605",
+          "unit": "token1 wei (UNI)",
+          "label": "REANCHORING"
+        },
+        "full.lvrFromArbitrage": {
+          "value": "50109631369931305829",
+          "unit": "token1 wei (UNI)",
+          "label": "REANCHORING"
+        },
+        "full.lvrFromStrategySteps": {
+          "value": "0",
+          "unit": "token1 wei (UNI)",
+          "label": "REANCHORING"
+        },
+        "full.lvrDecompositionResidual": {
+          "value": "29",
+          "unit": "token1 wei (UNI), integer rounding",
+          "label": "EXACT"
         },
         "full.diag_arbProfit": {
           "value": "5084518082962256299",
@@ -1078,7 +1254,7 @@
           "label": "EXACT"
         },
         "preWithdrawal.swapGas": {
-          "value": "105060922",
+          "value": "111924191",
           "unit": "gas (local EVM)",
           "label": "EXACT"
         },
@@ -1106,6 +1282,26 @@
           "value": "-1019391198915731676",
           "unit": "token1 wei (UNI)",
           "label": "ESTIMATED"
+        },
+        "preWithdrawal.lvrFromHistoricalTrades": {
+          "value": "569432711388254215",
+          "unit": "token1 wei (UNI)",
+          "label": "REANCHORING"
+        },
+        "preWithdrawal.lvrFromArbitrage": {
+          "value": "36576145793851546",
+          "unit": "token1 wei (UNI)",
+          "label": "REANCHORING"
+        },
+        "preWithdrawal.lvrFromStrategySteps": {
+          "value": "0",
+          "unit": "token1 wei (UNI)",
+          "label": "REANCHORING"
+        },
+        "preWithdrawal.lvrDecompositionResidual": {
+          "value": "-1",
+          "unit": "token1 wei (UNI), integer rounding",
+          "label": "EXACT"
         },
         "preWithdrawal.diag_arbProfit": {
           "value": "46500667868847353",
@@ -1193,7 +1389,7 @@
           "label": "EXACT"
         },
         "postWithdrawal.swapGas": {
-          "value": "205351685",
+          "value": "234308849",
           "unit": "gas (local EVM)",
           "label": "EXACT"
         },
@@ -1221,6 +1417,26 @@
           "value": "-53273709008938453310",
           "unit": "token1 wei (UNI)",
           "label": "ESTIMATED"
+        },
+        "postWithdrawal.lvrFromHistoricalTrades": {
+          "value": "2304529468053086390",
+          "unit": "token1 wei (UNI)",
+          "label": "REANCHORING"
+        },
+        "postWithdrawal.lvrFromArbitrage": {
+          "value": "50073055224137454283",
+          "unit": "token1 wei (UNI)",
+          "label": "REANCHORING"
+        },
+        "postWithdrawal.lvrFromStrategySteps": {
+          "value": "0",
+          "unit": "token1 wei (UNI)",
+          "label": "REANCHORING"
+        },
+        "postWithdrawal.lvrDecompositionResidual": {
+          "value": "30",
+          "unit": "token1 wei (UNI), integer rounding",
+          "label": "EXACT"
         },
         "postWithdrawal.diag_arbProfit": {
           "value": "5038017415093408946",
@@ -1282,13 +1498,25 @@
         "checkpointMismatches": "0",
         "calibrationRawHash": "0x2191f0698042d455822bdeed88b431e8ad8139c8cd64247c6c9fc38ea8e8a311"
       },
-      "rawExportHash": "0x156115d1cc3a15b447892a86a815d11bfc65bcffa6e42fd5889e0f6fb3f4e79f",
+      "rawExportHash": "0x198ec7fc129069dafd1cda2275332db824047b3b805d624083fb1d3369fbca60",
       "labels": {
         "counterfactual": true,
         "orderFlowFixed": true,
         "anchored": true,
         "backgroundLiquidityExogenous": true,
         "referencePriceEndogenous": true
+      },
+      "arbAccountingIdentity": {
+        "rule": "per token: arb delta + LP ex-fee change + LP owed-fee change = dust, |dust| <= 9n+3 wei; valued: LP ex-fee loss = arb net profit + fees paid",
+        "arbBlocks": "667",
+        "violations": "0",
+        "maxAbsDustWei": "3",
+        "lpExFeeLoss": "31299760491209105028",
+        "arbNetProfit": "2283228380353241259",
+        "arbFeesPaid": "29016532110855863538",
+        "arbGrossProfit": "31299760491209104797",
+        "valuedResidualWei": "231",
+        "maxAbsBlockResidualWei": "1"
       },
       "metrics": {
         "full.lpFees0": {
@@ -1342,12 +1570,12 @@
           "label": "EXACT"
         },
         "full.rebalanceGas": {
-          "value": "47968133",
+          "value": "55882592",
           "unit": "gas (local EVM)",
           "label": "EXACT"
         },
         "full.rebalanceCostWei": {
-          "value": "47968133000000",
+          "value": "55882592000000",
           "unit": "wei of ETH at config gasPriceWei",
           "label": "ESTIMATED"
         },
@@ -1367,7 +1595,7 @@
           "label": "EXACT"
         },
         "full.swapGas": {
-          "value": "312191475",
+          "value": "349642099",
           "unit": "gas (local EVM)",
           "label": "EXACT"
         },
@@ -1395,6 +1623,26 @@
           "value": "-26119453789208084169",
           "unit": "token1 wei (UNI)",
           "label": "ESTIMATED"
+        },
+        "full.lvrFromHistoricalTrades": {
+          "value": "3375110869687792036",
+          "unit": "token1 wei (UNI)",
+          "label": "REANCHORING"
+        },
+        "full.lvrFromArbitrage": {
+          "value": "28829125964939109771",
+          "unit": "token1 wei (UNI)",
+          "label": "REANCHORING"
+        },
+        "full.lvrFromStrategySteps": {
+          "value": "1464",
+          "unit": "token1 wei (UNI)",
+          "label": "REANCHORING"
+        },
+        "full.lvrDecompositionResidual": {
+          "value": "50",
+          "unit": "token1 wei (UNI), integer rounding",
+          "label": "EXACT"
         },
         "full.diag_arbProfit": {
           "value": "2283228380353241225",
@@ -1457,12 +1705,12 @@
           "label": "EXACT"
         },
         "preWithdrawal.rebalanceGas": {
-          "value": "5824477",
+          "value": "6259517",
           "unit": "gas (local EVM)",
           "label": "EXACT"
         },
         "preWithdrawal.rebalanceCostWei": {
-          "value": "5824477000000",
+          "value": "6259517000000",
           "unit": "wei of ETH at config gasPriceWei",
           "label": "ESTIMATED"
         },
@@ -1482,7 +1730,7 @@
           "label": "EXACT"
         },
         "preWithdrawal.swapGas": {
-          "value": "105303179",
+          "value": "111932837",
           "unit": "gas (local EVM)",
           "label": "EXACT"
         },
@@ -1510,6 +1758,26 @@
           "value": "-532971676485671494",
           "unit": "token1 wei (UNI)",
           "label": "ESTIMATED"
+        },
+        "preWithdrawal.lvrFromHistoricalTrades": {
+          "value": "345331784586818957",
+          "unit": "token1 wei (UNI)",
+          "label": "REANCHORING"
+        },
+        "preWithdrawal.lvrFromArbitrage": {
+          "value": "13957780306866657",
+          "unit": "token1 wei (UNI)",
+          "label": "REANCHORING"
+        },
+        "preWithdrawal.lvrFromStrategySteps": {
+          "value": "205",
+          "unit": "token1 wei (UNI)",
+          "label": "REANCHORING"
+        },
+        "preWithdrawal.lvrDecompositionResidual": {
+          "value": "-14",
+          "unit": "token1 wei (UNI), integer rounding",
+          "label": "EXACT"
         },
         "preWithdrawal.diag_arbProfit": {
           "value": "20317287785231127",
@@ -1572,12 +1840,12 @@
           "label": "EXACT"
         },
         "postWithdrawal.rebalanceGas": {
-          "value": "42143656",
+          "value": "49623075",
           "unit": "gas (local EVM)",
           "label": "EXACT"
         },
         "postWithdrawal.rebalanceCostWei": {
-          "value": "42143656000000",
+          "value": "49623075000000",
           "unit": "wei of ETH at config gasPriceWei",
           "label": "ESTIMATED"
         },
@@ -1597,7 +1865,7 @@
           "label": "EXACT"
         },
         "postWithdrawal.swapGas": {
-          "value": "206888296",
+          "value": "237709262",
           "unit": "gas (local EVM)",
           "label": "EXACT"
         },
@@ -1625,6 +1893,26 @@
           "value": "-25586482112722412675",
           "unit": "token1 wei (UNI)",
           "label": "ESTIMATED"
+        },
+        "postWithdrawal.lvrFromHistoricalTrades": {
+          "value": "3029779085100973079",
+          "unit": "token1 wei (UNI)",
+          "label": "REANCHORING"
+        },
+        "postWithdrawal.lvrFromArbitrage": {
+          "value": "28815168184632243114",
+          "unit": "token1 wei (UNI)",
+          "label": "REANCHORING"
+        },
+        "postWithdrawal.lvrFromStrategySteps": {
+          "value": "1259",
+          "unit": "token1 wei (UNI)",
+          "label": "REANCHORING"
+        },
+        "postWithdrawal.lvrDecompositionResidual": {
+          "value": "64",
+          "unit": "token1 wei (UNI), integer rounding",
+          "label": "EXACT"
         },
         "postWithdrawal.diag_arbProfit": {
           "value": "2262911092568010098",
@@ -1718,7 +2006,7 @@
           "label": "REANCHORING"
         },
         "dGas": {
-          "value": "17567913",
+          "value": "14646113",
           "unit": "gas (local EVM, relative to baseline)",
           "label": "EXACT"
         },
@@ -1747,7 +2035,7 @@
           "label": "REANCHORING"
         },
         "dGas": {
-          "value": "6876660",
+          "value": "8672890",
           "unit": "gas (local EVM, relative to baseline)",
           "label": "EXACT"
         },
@@ -1776,7 +2064,7 @@
           "label": "REANCHORING"
         },
         "dGas": {
-          "value": "10691253",
+          "value": "5973223",
           "unit": "gas (local EVM, relative to baseline)",
           "label": "EXACT"
         },
@@ -1805,12 +2093,12 @@
           "label": "REANCHORING"
         },
         "dGas": {
-          "value": "17579800",
+          "value": "11499946",
           "unit": "gas (local EVM, relative to baseline)",
           "label": "EXACT"
         },
         "dRebalanceCost": {
-          "value": "-26169418",
+          "value": "-33695586",
           "unit": "gas (local EVM)",
           "label": "EXACT"
         },
@@ -1834,12 +2122,12 @@
           "label": "REANCHORING"
         },
         "dGas": {
-          "value": "6839800",
+          "value": "8432603",
           "unit": "gas (local EVM, relative to baseline)",
           "label": "EXACT"
         },
         "dRebalanceCost": {
-          "value": "761260",
+          "value": "913028",
           "unit": "gas (local EVM)",
           "label": "EXACT"
         },
@@ -1863,12 +2151,12 @@
           "label": "REANCHORING"
         },
         "dGas": {
-          "value": "10740000",
+          "value": "3067343",
           "unit": "gas (local EVM, relative to baseline)",
           "label": "EXACT"
         },
         "dRebalanceCost": {
-          "value": "-26930678",
+          "value": "-34608614",
           "unit": "gas (local EVM)",
           "label": "EXACT"
         },
@@ -1889,6 +2177,6 @@
     "lvr": "REANCHORING (LVR proxy vs historical pool price, not true LVR)"
   },
   "hashes": {
-    "canonicalTearsheetHash": "0x91e7102b5b94dabf466f27e912b79306a270710c62af6440dc943aa11e169948"
+    "canonicalTearsheetHash": "0x8ddb7b6ff9bf571681c4fcdb360e589a987be8bf373e89129ef0b05c17b0c09d"
   }
 }

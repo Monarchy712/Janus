@@ -316,3 +316,25 @@ Format (from docs/IMPLEMENTATION_PLAN.md): `## ADR-NNN Title — Date — Status
   - Report: `npm run janus -- report` → `reports/index.html`, one static file, inline SVG, CSS-variable light/dark themes, no scripts; labels (counterfactual, orderFlowFixed, anchored, REANCHORING) in a banner at the top.
 - **Evidence:** `npm test` → `Tests 58 passed (58)` (U-09 incl. the METRICS_SPEC worked example; U-10 canonical-hash sensitivity; schema accept/reject). R-01: two full `npm run janus -- benchmark` runs at commit `d35c37c` → identical canonical tearsheet hash **`0x91e7102b5b94dabf466f27e912b79306a270710c62af6440dc943aa11e169948`**; `tearsheet.json` and `results.json` byte-identical. `forge test` → `77 tests passed, 0 failed`.
 - **Consequences:** The canonical hash binds the git commit, so it changes with every commit even when results do not; R-01 compares runs at one commit.
+
+## ADR-019 Metrics validation: LVR decomposition and the arbitrage accounting identity
+- **Date:** 2026-11-28
+- **Status:** Accepted — identity holds; no bug found; headline unchanged
+- **Method:**
+  - Every block the runner records the strategy position's amounts after the block's historical events and before arbitrage (`stratPreArb`), and after arbitrage before the strategy step (`stratPostArb`). The LVR proxy equals −Σ_k (Δx·P_k + Δy) over the strategy's ex-fee holdings, so it splits exactly by stage: **historical trades** (prev → pre-arb), **arbitrage** (pre → post), **strategy steps** (post → end of block). `lvrDecompositionResidual` = LVR proxy − sum of the three (integer rounding only).
+  - For every arbitrage trade the replay measures, over **all** LPs (every background position + the strategy), ex-fee holdings H (Σ `getAmountsForLiquidity`, floored per position) and owed fees F (Σ L·Δfg_inside/2¹²⁸, floored per position) immediately before and after. Per token: `dust = a + ΔH + ΔF`, where `a` is the arbitrageur's delta. Rounding sources, stated precisely: position amounts floored at two evaluations (≤ 2 wei per position), owed fees floored (≤ 1 per position), the pool rounds amountIn up and amountOut down and floors fee growth (≤ 3 per swap step), with ≤ 2n+1 steps → **|dust| ≤ 9n + 3 wei**. Valued at the historical price: **LP ex-fee loss = arb net profit + fees paid**, with fees paid = value of `ΔF − dust` (LP fees + pool-retained rounding); the valuation floors √P twice per term (< ⌈s/2⁹⁶⌉ + 1 wei per term).
+- **Evidence:**
+  - `forge test --match-contract AnchorTest` → 9 passed incl. `test_identity_belowBand_onePosition`, `test_identity_aboveBand_onePosition`, `test_identity_manyPositions_tickCrossings` (5 positions, several initialized ticks crossed).
+  - `npm test` → 59 passed incl. decomposition fixtures (worked example all historical; an arbitrage trade attributed to `lvrFromArbitrage`; residual 0).
+  - Real tape, every arbitrage block of every run (`arbIdentity`): fixed-static 865 blocks, fixed-band 1,163, curated-static 529, curated-band 667 — **0 violations, max |dust| 3 wei, max valued residual 1 wei per block**.
+
+| run | LP ex-fee loss (all LPs) = arb gross | arb net profit | fees paid by arb | strategy LVR proxy = historical + arbitrage + steps | strategy fees |
+|---|---|---|---|---|---|
+| fixed-static | 43.513 | 14.117 | 29.396 | 44.375 = 2.256 + 42.119 + 0.000 | 32.875 |
+| fixed-band | 12.644 | 3.178 | 9.465 | 13.466 = 2.301 + 11.165 + 0.000 | 12.369 |
+| curated-static | 52.119 | 5.085 | 47.034 | 52.984 = 2.874 + 50.110 + 0.000 | 53.435 |
+| curated-band | 31.300 | 2.283 | 29.017 | 32.204 = 3.375 + 28.829 + 0.000 | 35.515 |
+
+  (UNI at the historical price, full benchmark window; decomposition residuals 29–97 wei.)
+- **Explanation (curated-static vs fixed-static):** the arbitrageur's *net* profit is not LVR. LVR is the LPs' *gross* ex-fee loss = net profit + the fees the arbitrageur pays. CuratedRangeHook's higher fees widen the no-arbitrage band `[P(1−f), P/(1−f)]`, so the twin drifts further before each correction and each repricing move is larger: gross extraction rises from 43.51 to 52.12 UNI (+8.61 for all LPs; +7.99 in the strategy's arbitrage component), but the arbitrageur pays 47.03 instead of 29.40 UNI in fees, so its net profit falls from 14.12 to 5.08. The strategy's fees rise by 20.56 UNI, more than its extra LVR (+8.61), hence Δ hedged PnL +11.95. Over 90% of every strategy's LVR proxy comes from the arbitrage step; historical trades contribute 2.3–3.4 UNI.
+- **Consequences:** the decomposition and the identity report are in `results.json`, the tearsheet (`arbAccountingIdentity` per run; `lvrFrom*` metrics) and the HTML report. The benchmark fails loudly if any arbitrage block breaks the identity.

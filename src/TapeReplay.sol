@@ -18,6 +18,8 @@ import {TapeReader} from "./TapeReader.sol";
 import {TapeEvent, TapeKind} from "./types/TapeEvent.sol";
 import {Checkpoint, TickRec, PosRec} from "./types/Checkpoint.sol";
 import {FullMath} from "v4-core/src/libraries/FullMath.sol";
+import {FixedPoint128} from "v4-core/src/libraries/FixedPoint128.sol";
+import {LiquidityAmounts} from "./libraries/LiquidityAmounts.sol";
 
 /// @notice Optional hook view used by anchored mode (ADR-015).
 interface ICurrentFee {
@@ -193,6 +195,37 @@ abstract contract TapeReplay is Test, TapeReader {
     int256 internal blkArbProfit;
     uint24 internal blkArbFeePips;
     uint256 internal blkArbFeeAmount;
+    // metrics validation (ADR-019): LVR decomposition + arbitrage accounting identity
+    struct LpKey {
+        int24 tl;
+        int24 tu;
+        bytes32 salt;
+    }
+
+    struct LpState {
+        uint256 h0; // Σ LP ex-fee token amounts (getAmountsForLiquidity, floored per position)
+        uint256 h1;
+        uint256 f0; // Σ LP owed fees L·Δfg_inside/2^128 (floored per position)
+        uint256 f1;
+        uint256 n; // positions with liquidity
+    }
+
+    LpKey[] internal bgKeys;
+    mapping(bytes32 => bool) internal bgKeySeen;
+    uint256 internal blkStratPre0; // strategy position amounts after the block's historical events, before arbitrage
+    uint256 internal blkStratPre1;
+    uint256 internal blkStratPost0; // ... after arbitrage, before the strategy step
+    uint256 internal blkStratPost1;
+    int256 internal blkArbDH0; // all LPs' ex-fee holdings change from this block's arb trade
+    int256 internal blkArbDH1;
+    int256 internal blkArbDF0; // all LPs' owed-fee change from this block's arb trade
+    int256 internal blkArbDF1;
+    int256 internal blkArbDust0; // a + ΔH + ΔF per token: pool rounding not attributed to LPs or the arbitrageur
+    int256 internal blkArbDust1;
+    uint256 internal blkArbLpN;
+    uint256 internal identityChecks;
+    uint256 internal identityViolations;
+    int256 internal maxAbsDust;
     // run labels (STEP 1): every TWIN run replays historical order sizes regardless of the hook's fee
     bool internal hookIsBaseline; // FixedFeeHook at the historical fee
     string internal hookName;
@@ -257,6 +290,10 @@ abstract contract TapeReplay is Test, TapeReader {
 
     /// @notice Per-run state; calibration results (cal*) are kept for TWIN.
     function _clearRun() internal {
+        for (uint256 i; i < bgKeys.length; ++i) {
+            delete bgKeySeen[keccak256(abi.encode(bgKeys[i].tl, bgKeys[i].tu, bgKeys[i].salt))];
+        }
+        delete bgKeys;
         delete stats;
         delete lastEvent;
         delete failRecs;
@@ -278,10 +315,82 @@ abstract contract TapeReplay is Test, TapeReader {
         arbTrades = arbVol0 = arbVol1 = arbFee0 = arbFee1 = arbGas = 0;
         arbProfit = 0;
         histSqrtP = 0;
+        identityChecks = identityViolations = 0;
+        maxAbsDust = 0;
         _clearBlockArb();
     }
 
+    /// @notice The strategy's current position (StrategyRunner overrides); used for the LVR decomposition.
+    function _strategyPosition() internal view virtual returns (bool has, int24 tl, int24 tu, bytes32 salt) {
+        return (false, 0, 0, 0);
+    }
+
+    function _posAmounts(address owner, int24 tl, int24 tu, bytes32 salt, uint160 p)
+        internal
+        view
+        returns (uint128 l, uint256 a0, uint256 a1)
+    {
+        (l,,) = manager.getPositionInfo(poolId, owner, tl, tu, salt);
+        if (l == 0) return (0, 0, 0);
+        (a0, a1) = LiquidityAmounts.getAmountsForLiquidity(p, TickMath.getSqrtPriceAtTick(tl), TickMath.getSqrtPriceAtTick(tu), l);
+    }
+
+    function _stratAmounts() internal view returns (uint256 a0, uint256 a1) {
+        (bool has, int24 tl, int24 tu, bytes32 salt) = _strategyPosition();
+        if (!has) return (0, 0);
+        (uint160 p,,,) = manager.getSlot0(poolId);
+        (, a0, a1) = _posAmounts(address(st), tl, tu, salt, p);
+    }
+
+    function _accPos(LpState memory s, address owner, int24 tl, int24 tu, bytes32 salt, uint160 p) internal view {
+        (uint128 l, uint256 a0, uint256 a1) = _posAmounts(owner, tl, tu, salt, p);
+        if (l == 0) return;
+        s.n++;
+        s.h0 += a0;
+        s.h1 += a1;
+        (, uint256 last0, uint256 last1) = manager.getPositionInfo(poolId, owner, tl, tu, salt);
+        (uint256 g0, uint256 g1) = manager.getFeeGrowthInside(poolId, tl, tu);
+        unchecked {
+            s.f0 += FullMath.mulDiv(g0 - last0, l, FixedPoint128.Q128);
+            s.f1 += FullMath.mulDiv(g1 - last1, l, FixedPoint128.Q128);
+        }
+    }
+
+    /// @notice Every LP's ex-fee holdings and owed fees at the current price (background positions + strategy).
+    function _lpState() internal view returns (LpState memory s) {
+        (uint160 p,,,) = manager.getSlot0(poolId);
+        for (uint256 i; i < bgKeys.length; ++i) _accPos(s, address(bg), bgKeys[i].tl, bgKeys[i].tu, bgKeys[i].salt, p);
+        (bool has, int24 tl, int24 tu, bytes32 salt) = _strategyPosition();
+        if (has) _accPos(s, address(st), tl, tu, salt, p);
+    }
+
+    /// @notice Rounding bound per token (ADR-019): 2 wei per position (amounts floored at two evaluations) + 1 per
+    ///         position (owed fees floored) + 3 per swap step (pool rounds amountIn up and amountOut down; fee growth
+    ///         floored), with at most 2n+1 steps (each step ends at a position boundary or the limit) → 9n + 3.
+    function _dustBound(uint256 n) internal pure returns (int256) {
+        return int256(9 * n + 3);
+    }
+
+    function _recordIdentity(BalanceDelta d, LpState memory s0, LpState memory s1) internal {
+        blkArbDH0 = int256(s1.h0) - int256(s0.h0);
+        blkArbDH1 = int256(s1.h1) - int256(s0.h1);
+        blkArbDF0 = int256(s1.f0) - int256(s0.f0);
+        blkArbDF1 = int256(s1.f1) - int256(s0.f1);
+        blkArbDust0 = int256(d.amount0()) + blkArbDH0 + blkArbDF0;
+        blkArbDust1 = int256(d.amount1()) + blkArbDH1 + blkArbDF1;
+        blkArbLpN = s0.n > s1.n ? s0.n : s1.n;
+        identityChecks++;
+        int256 b = _dustBound(blkArbLpN);
+        int256 m0 = blkArbDust0 < 0 ? -blkArbDust0 : blkArbDust0;
+        int256 m1 = blkArbDust1 < 0 ? -blkArbDust1 : blkArbDust1;
+        if (m0 > b || m1 > b) identityViolations++;
+        if (m0 > maxAbsDust) maxAbsDust = m0;
+        if (m1 > maxAbsDust) maxAbsDust = m1;
+    }
+
     function _clearBlockArb() internal {
+        blkArbDH0 = blkArbDH1 = blkArbDF0 = blkArbDF1 = blkArbDust0 = blkArbDust1 = 0;
+        blkArbLpN = 0;
         blkArbA0 = blkArbA1 = 0;
         blkArbProfit = 0;
         blkArbFeePips = 0;
@@ -327,6 +436,8 @@ abstract contract TapeReplay is Test, TapeReader {
     ///         end-of-block price. Exact input, unexhaustible amount, band edge as the price limit.
     function _anchor() internal {
         _clearBlockArb();
+        (blkStratPre0, blkStratPre1) = _stratAmounts();
+        (blkStratPost0, blkStratPost1) = (blkStratPre0, blkStratPre1);
         if (!anchored || !twin || histSqrtP == 0) return;
         (uint160 p,,,) = manager.getSlot0(poolId);
         uint24 f = _arbFeePips();
@@ -335,9 +446,12 @@ abstract contract TapeReplay is Test, TapeReader {
         bool zf = p > hi; // too expensive: sell token0
         ReplayRouter.Call memory c = _call(ReplayRouter.Op.SWAP);
         c.sp = IPoolManager.SwapParams(zf, -int256(1 << 100), zf ? hi : lo);
+        LpState memory s0 = _lpState();
         uint256 g0 = gasleft();
         try arb.exec(c) returns (BalanceDelta d, BalanceDelta) {
             arbGas += g0 - gasleft();
+            _recordIdentity(d, s0, _lpState());
+            (blkStratPost0, blkStratPost1) = _stratAmounts();
             arbTrades++;
             (blkArbA0, blkArbA1) = (d.amount0(), d.amount1());
             blkArbProfit = _arbValue(blkArbA0, blkArbA1, histSqrtP);
@@ -500,8 +614,14 @@ abstract contract TapeReplay is Test, TapeReader {
     function _modify(TapeEvent memory e, uint256 index) internal returns (uint8) {
         stats.modify++;
         ReplayRouter.Call memory c = _call(ReplayRouter.Op.MODIFY);
-        c.mlp = IPoolManager.ModifyLiquidityParams(e.tickLower, e.tickUpper, e.liquidityDelta, nsSaltBg(e.sender, e.salt));
+        bytes32 salt = nsSaltBg(e.sender, e.salt);
+        c.mlp = IPoolManager.ModifyLiquidityParams(e.tickLower, e.tickUpper, e.liquidityDelta, salt);
         try bg.exec(c) {
+            bytes32 k = keccak256(abi.encode(e.tickLower, e.tickUpper, salt));
+            if (!bgKeySeen[k]) {
+                bgKeySeen[k] = true;
+                bgKeys.push(LpKey(e.tickLower, e.tickUpper, salt));
+            }
             return MATCH;
         } catch (bytes memory err) {
             stats.modifyFail++;

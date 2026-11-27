@@ -36,7 +36,45 @@ contract AnchorTest is TapeReplay {
         ReplayRouter.Call memory c = _call(ReplayRouter.Op.MODIFY);
         c.mlp = IPoolManager.ModifyLiquidityParams(-6000, 7980, 1e21, 0);
         bg.exec(c);
+        bgKeys.push(LpKey(-6000, 7980, 0));
         histSqrtP = P0;
+    }
+
+    function _addBg(int24 tl, int24 tu, int256 l, bytes32 salt) internal {
+        ReplayRouter.Call memory c = _call(ReplayRouter.Op.MODIFY);
+        c.mlp = IPoolManager.ModifyLiquidityParams(tl, tu, l, salt);
+        bg.exec(c);
+        bgKeys.push(LpKey(tl, tu, salt));
+    }
+
+    function _abs(int256 x) internal pure returns (int256) {
+        return x < 0 ? -x : x;
+    }
+
+    /// ADR-019 identity, per token: arbitrageur delta + LPs' ex-fee holdings change + LPs' owed-fee change = dust,
+    /// with |dust| <= 9n + 3 (rounding sources in TapeReplay._dustBound). The recorded fee (input·f/1e6) equals the
+    /// owed-fee accrual minus dust on the input token (fees + pool-retained rounding), within the same bound.
+    function _checkIdentity(bool inputIsToken0) internal view {
+        assertEq(identityChecks, 1);
+        assertEq(identityViolations, 0, "rounding dust within bound");
+        int256 b = _dustBound(blkArbLpN);
+        assertLe(_abs(blkArbDust0), b);
+        assertLe(_abs(blkArbDust1), b);
+        assertEq(int256(blkArbA0) + blkArbDH0 + blkArbDF0, blkArbDust0);
+        assertEq(int256(blkArbA1) + blkArbDH1 + blkArbDF1, blkArbDust1);
+        // dust = a + ΔH + ΔF, so the arbitrageur's payment beyond LP ex-fee holdings is ΔF − dust
+        // (fees owed to LPs plus rounding the pool keeps; pool-favoured rounding makes dust <= 0)
+        int256 feeIn = inputIsToken0 ? blkArbDF0 - blkArbDust0 : blkArbDF1 - blkArbDust1;
+        assertLe(_abs(int256(blkArbFeeAmount) - feeIn), b, "recorded fee = fee accrual + pool-retained rounding");
+        // no fee accrues on the output token
+        assertEq(inputIsToken0 ? blkArbDF1 : blkArbDF0, 0);
+        // valued identity: LP ex-fee loss = arb net profit + fees paid (value of ΔF + dust), at the historical price
+        int256 lpLoss = -_arbValue(blkArbDH0, blkArbDH1, histSqrtP);
+        int256 gross = _arbValue(blkArbA0, blkArbA1, histSqrtP) + _arbValue(blkArbDF0 - blkArbDust0, blkArbDF1 - blkArbDust1, histSqrtP);
+        // each _arbValue term floors twice (|x|·s/2^96, then ·s/2^96): error < ceil(s/2^96) + 1 wei per term, 3 terms
+        int256 vb = 3 * (int256(uint256(histSqrtP) >> 96) + 2);
+        assertLe(_abs(lpLoss - gross), vb, "valued identity within the conversion rounding bound");
+        assertGt(lpLoss, 0, "LPs lose ex-fee value to the arbitrageur");
     }
 
     function _push(bool zf, int256 amtIn) internal {
@@ -79,6 +117,30 @@ contract AnchorTest is TapeReplay {
         assertGt(blkArbA1, 0);
         assertEq(blkArbProfit, _hand(blkArbA0, blkArbA1, P0));
         assertGt(blkArbProfit, 0);
+    }
+
+    function test_identity_belowBand_onePosition() public {
+        _push(true, 2e19);
+        _anchor();
+        _checkIdentity(false); // price below the band: the arbitrageur buys token0 with token1
+        assertEq(blkArbLpN, 1);
+    }
+
+    function test_identity_aboveBand_onePosition() public {
+        _push(false, 2e19);
+        _anchor();
+        _checkIdentity(true);
+    }
+
+    function test_identity_manyPositions_tickCrossings() public {
+        _addBg(600, 1200, 3e20, bytes32(uint256(1)));
+        _addBg(840, 960, 5e20, bytes32(uint256(2)));
+        _addBg(1020, 1500, 2e20, bytes32(uint256(3)));
+        _addBg(-1200, 600, 4e20, bytes32(uint256(4)));
+        _push(true, 6e19); // crosses several initialized ticks downwards
+        _anchor();
+        _checkIdentity(false);
+        assertGe(blkArbLpN, 4);
     }
 
     function test_insideBand_noTrade() public {

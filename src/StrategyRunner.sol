@@ -100,6 +100,10 @@ abstract contract StrategyRunner is TapeReplay {
         return evs[mid % chunkSize].blockNumber;
     }
 
+    function _strategyPosition() internal view virtual override returns (bool, int24, int24, bytes32) {
+        return (posLiq > 0, posLower, posUpper, posSalt);
+    }
+
     function _counterfactual() internal view virtual override returns (bool) {
         return (twin && !hookIsBaseline) || strategyDeploys > 0;
     }
@@ -313,7 +317,19 @@ abstract contract StrategyRunner is TapeReplay {
             vm.toString(blkArbFeeAmount), '","histSqrtP":"', vm.toString(histSqrtP)
         );
         (uint256 g0, uint256 g1) = manager.getFeeGrowthGlobals(poolId);
-        s = string.concat(s, '","fg0":"', vm.toString(g0), '","fg1":"', vm.toString(g1), '"}');
+        s = string.concat(s, '","fg0":"', vm.toString(g0), '","fg1":"', vm.toString(g1));
+        s = string.concat(
+            s, '","stratPreArb0":"', vm.toString(blkStratPre0), '","stratPreArb1":"', vm.toString(blkStratPre1),
+            '","stratPostArb0":"', vm.toString(blkStratPost0), '","stratPostArb1":"', vm.toString(blkStratPost1)
+        );
+        s = string.concat(
+            s, '","arbLpDH0":"', vm.toString(blkArbDH0), '","arbLpDH1":"', vm.toString(blkArbDH1), '","arbLpDF0":"',
+            vm.toString(blkArbDF0), '","arbLpDF1":"', vm.toString(blkArbDF1)
+        );
+        s = string.concat(
+            s, '","arbDust0":"', vm.toString(blkArbDust0), '","arbDust1":"', vm.toString(blkArbDust1), '","arbLpPositions":"',
+            vm.toString(blkArbLpN), '"}'
+        );
         _emitRaw(s);
     }
 }

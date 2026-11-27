@@ -128,6 +128,28 @@ export function computeSegment(recs: Rec[], o: SegmentOpts): Metrics {
     blocks: m(n, "tape blocks", "EXACT"),
   };
   for (const [k, v] of Object.entries(markouts)) out[k] = m(v, T1, "ESTIMATED");
+  // LVR proxy decomposition (ADR-019): −Σ_k (Δx·P_k + Δy) split by stage within each block
+  let lvrHist = 0n;
+  let lvrArb = 0n;
+  let lvrStep = 0n;
+  for (let k = start; k <= last; k++) {
+    const r = recs[k] as Rec;
+    const prev = recs[k - 1] as Rec;
+    const x0 = exFee0(prev);
+    const y0 = exFee1(prev);
+    const xPre = r.stratPre0 + prev.idle0 - prev.fees0Cum;
+    const yPre = r.stratPre1 + prev.idle1 - prev.fees1Cum;
+    const xPost = r.stratPost0 + prev.idle0 - prev.fees0Cum;
+    const yPost = r.stratPost1 + prev.idle1 - prev.fees1Cum;
+    lvrHist -= val(xPre - x0, yPre - y0, r.p18);
+    lvrArb -= val(xPost - xPre, yPost - yPre, r.p18);
+    lvrStep -= val(exFee0(r) - xPost, exFee1(r) - yPost, r.p18);
+  }
+  out["lvrFromHistoricalTrades"] = m(lvrHist, T1, "REANCHORING");
+  out["lvrFromArbitrage"] = m(lvrArb, T1, "REANCHORING");
+  out["lvrFromStrategySteps"] = m(lvrStep, T1, "REANCHORING");
+  out["lvrDecompositionResidual"] = m(lvr - (lvrHist + lvrArb + lvrStep), "token1 wei (UNI), integer rounding", "EXACT");
+
   // diagnostics only — never added to LVR (no double counting)
   let arbProfit = 0n;
   let arbTrades = 0n;
@@ -165,4 +187,47 @@ export function headline(cand: Metrics, base: Metrics, candidate: string, baseli
       dRevertRate: m(d("revertsPerBlock_e6"), "reverts per 1e6 tape blocks", "EXACT"),
     },
   };
+}
+
+export interface IdentityReport {
+  arbBlocks: number;
+  violations: number; // |dust| > 9n + 3 on either token
+  maxAbsDust: bigint;
+  lpExFeeLoss: bigint; // all LPs, valued at the historical price
+  arbNetProfit: bigint;
+  arbFeesPaid: bigint; // value of ΔF − dust (fees owed to LPs + pool-retained rounding)
+  arbGrossProfit: bigint; // net + fees paid
+  valuedResidual: bigint; // lpExFeeLoss − gross (conversion rounding)
+  maxAbsBlockResidual: bigint;
+  feeEstimateVsAccrual: bigint; // Σ |recorded input·f/1e6 − (ΔF − dust) on the input token|
+}
+
+const absB = (x: bigint) => (x < 0n ? -x : x);
+
+/** ADR-019 accounting identity over every arbitrage block of a run (all LPs, not only the strategy). */
+export function arbIdentity(recs: Rec[]): IdentityReport {
+  const rep: IdentityReport = {
+    arbBlocks: 0, violations: 0, maxAbsDust: 0n, lpExFeeLoss: 0n, arbNetProfit: 0n, arbFeesPaid: 0n, arbGrossProfit: 0n,
+    valuedResidual: 0n, maxAbsBlockResidual: 0n, feeEstimateVsAccrual: 0n,
+  };
+  for (const r of recs) {
+    if (r.arbA0 === 0n && r.arbA1 === 0n) continue;
+    rep.arbBlocks++;
+    const bound = 9n * r.arbLpN + 3n;
+    if (absB(r.arbDust0) > bound || absB(r.arbDust1) > bound) rep.violations++;
+    for (const d of [r.arbDust0, r.arbDust1]) if (absB(d) > rep.maxAbsDust) rep.maxAbsDust = absB(d);
+    const loss = -val(r.arbDH0, r.arbDH1, r.p18);
+    const net = val(r.arbA0, r.arbA1, r.p18);
+    const fees = val(r.arbDF0 - r.arbDust0, r.arbDF1 - r.arbDust1, r.p18);
+    rep.lpExFeeLoss += loss;
+    rep.arbNetProfit += net;
+    rep.arbFeesPaid += fees;
+    rep.arbGrossProfit += net + fees;
+    const res = loss - (net + fees);
+    rep.valuedResidual += res;
+    if (absB(res) > rep.maxAbsBlockResidual) rep.maxAbsBlockResidual = absB(res);
+    const inputIs0 = r.arbA0 < 0n;
+    rep.feeEstimateVsAccrual += absB(r.arbFeeAmount - (inputIs0 ? r.arbDF0 - r.arbDust0 : r.arbDF1 - r.arbDust1));
+  }
+  return rep;
 }
