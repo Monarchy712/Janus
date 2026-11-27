@@ -1,0 +1,14 @@
+# Foundry
+out/
+cache/
+broadcast/
+
+# Node
+node_modules/
+dist/
+
+# Local tape-build cache and secrets
+.cache/
+.env
+.env.*
+!.env.example

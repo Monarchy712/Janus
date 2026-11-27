@@ -1,13 +1,13 @@
 ```bash
 git clone <repo> && cd janus && forge install && forge build && npm ci
 cp .env.example .env            # RPC_UNICHAIN (archive; debug optional) — never commit
-npx janus pool validate --chain unichain --pool <POOL_ID>
-npx janus tape build --chain unichain --pool <POOL_ID> --from <initBlock> --to <finalizedBlock>
-npx janus tape verify --tape tapes/<POOL_ID>
-npx janus checkpoints build --tape tapes/<POOL_ID> --every 500
-npx janus calibrate --tape tapes/<POOL_ID>   # JANUS_TAPE_DIR=… forge test --match-contract CalibrateTest -vv
-npx janus benchmark --config janus.config.json
-npx janus report --input reports/results.json --output reports/index.html
+npm run janus -- pool validate --chain unichain --pool <POOL_ID>
+npm run janus -- tape build --chain unichain --pool <POOL_ID> --from <initBlock> --to <finalizedBlock>
+npm run janus -- tape verify --tape tapes/<POOL_ID>
+npm run janus -- checkpoints build --tape tapes/<POOL_ID> --every 500
+npm run janus -- calibrate --tape tapes/<POOL_ID>   # JANUS_TAPE_DIR=… forge test --match-contract CalibrateTest -vv
+npm run janus -- benchmark --config janus.config.json
+npm run janus -- report --input reports/results.json --output reports/index.html
 ```
 
 **Exit codes:** 0 ok, 1 usage error, 2 validation failed, 3 RPC lacks a needed capability, 4 calibration FAIL, 5 schema invalid.

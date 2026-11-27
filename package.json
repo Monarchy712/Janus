@@ -1,0 +1,26 @@
+{
+  "name": "janus",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "bin": { "janus": "./dist/cli/index.js" },
+  "engines": { "node": ">=22.12.0" },
+  "scripts": {
+    "build": "tsc -p .",
+    "janus": "tsx cli/index.ts",
+    "test": "vitest run",
+    "lint": "tsc --noEmit"
+  },
+  "dependencies": {
+    "ajv": "8.20.0",
+    "commander": "15.1.0",
+    "viem": "2.57.20"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.7",
+    "tsx": "4.23.15",
+    "typescript": "5.9.3",
+    "vitest": "5.1.2"
+  }
+}
