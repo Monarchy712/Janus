@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { discoverPools } from "../commands/pool-discover.js";
+import { discoverPools, normalizeSymbol } from "../commands/pool-discover.js";
 import { newFetcherState } from "../lib/logs.js";
 import { poolIdOf, type PoolKey } from "../lib/pool.js";
 import { initLog, KEY, mockChain, swapLog } from "./mockchain.js";
@@ -34,5 +34,12 @@ describe("discoverPools", () => {
     const logs = [initLog(A, fin - 100_000n), ...swaps(A, 2_100, fin - 90_000n)];
     const r = await discoverPools(mockChain(logs, { finalized: fin, maxRange: 1_000n }), 30, newFetcherState(), new Set([poolIdOf(A)]));
     expect(r.ranked).toHaveLength(0);
+  });
+});
+
+describe("normalizeSymbol", () => {
+  it("maps USD₮0 to USDT0", () => {
+    expect(normalizeSymbol("USD₮0")).toBe("USDT0");
+    expect(normalizeSymbol("weth")).toBe("WETH");
   });
 });

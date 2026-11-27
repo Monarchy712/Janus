@@ -22,6 +22,9 @@ export interface BuildOptions {
   concurrency?: number;
 }
 
+/** Unichain timestamp = blockNumber + this (measured 2026-11-27 at blocks 1, 16,000,000, 40,000,000, 65,029,916). */
+export const UNICHAIN_TS_OFFSET = 1_730_748_359n;
+
 export async function buildTape(rpc: Rpc, poolId: Hex, state: FetcherState, o: BuildOptions) {
   poolId = lower(poolId);
   const v = JSON.parse(readFileSync(o.validationPath, "utf8")) as ValidationResult;
@@ -61,6 +64,13 @@ export async function buildTape(rpc: Rpc, poolId: Hex, state: FetcherState, o: B
     throw new Error("tape does not start with the validated Initialize event");
   if (events.filter((e) => e.k === Kind.INIT).length !== 1) throw new Error("more than one Initialize event");
 
+  // 3b. Timestamps: the log's blockTimestamp is the source of truth (ADR-008 note); the Unichain
+  //     formula ts = bn + 1730748359 (measured at blocks 1, 16M, 40M, 65M) is only a cross-check.
+  const missingTs = raw.filter((l) => l.blockTimestamp === undefined).length;
+  if (missingTs) throw new Error(`${missingTs} logs have no blockTimestamp`);
+  const formulaMismatches = events.filter((e) => e.ts !== e.bn + UNICHAIN_TS_OFFSET);
+  if (formulaMismatches.length) log("tape.timestampFormulaMismatch", { count: formulaMismatches.length, first: formulaMismatches[0]?.bn });
+
   // 4. Verify block hashes (and timestamps) for every block with events, plus from/to
   const blocks = [...new Set([fromBlock, toBlock, ...events.map((e) => e.bn)])].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
   const headers = await fetchHeaders(rpc, blocks, { cachePath: join(o.cacheDir, poolId, `headers.json`) });
@@ -89,6 +99,7 @@ export async function buildTape(rpc: Rpc, poolId: Hex, state: FetcherState, o: B
       finalizedBlockAtBuild: fin.block.toString(),
       finalizedSource: fin.source,
       duplicatesRemoved: duplicates,
+      timestamps: { source: "log.blockTimestamp", formulaCrossCheck: `bn + ${UNICHAIN_TS_OFFSET}`, formulaMismatches: formulaMismatches.length },
       ledger: { windows: r.ledger.length, file: "ledger.json" },
       rpc: {
         largestKnownGoodRange: state.knownGood?.toString() ?? null,

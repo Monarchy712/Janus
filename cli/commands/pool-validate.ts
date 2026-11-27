@@ -12,6 +12,8 @@ import type { Hex, RawLog, Rpc } from "../lib/rpc.js";
 export const SWAP_MIN = 2_000;
 export const SWAP_MAX = 30_000;
 export const SWAP_CAP = SWAP_MAX + 1; // ADR-004 #5
+/** ADR-008: Initialize must be within this many blocks of the finalized block (~60 days of 1-second blocks). */
+export const MAX_HISTORY_SPAN = 5_200_000n;
 
 export interface Check {
   name: string;
@@ -50,7 +52,8 @@ export interface ValidationResult {
   };
   poolKey: null | PoolKey;
   tokens: TokenInfo[];
-  swapCount: string; // decimal string, or ">30000"
+  swapCount: string; // decimal string, ">30000", or "not counted" (ADR-008 span rejection)
+  historySpanBlocks: string | null;
   swapCountCapped: boolean;
   protocolFeeUpdatedCount: string;
   protocolFeeUpdatedCountComplete: boolean;
@@ -131,7 +134,8 @@ export async function validatePool(rpc: Rpc, poolId: Hex, state: FetcherState, o
     initialize: null,
     poolKey: null,
     tokens: [],
-    swapCount: "0",
+    swapCount: "not counted",
+    historySpanBlocks: null,
     swapCountCapped: false,
     protocolFeeUpdatedCount: "0",
     protocolFeeUpdatedCountComplete: false,
@@ -203,6 +207,18 @@ export async function validatePool(rpc: Rpc, poolId: Hex, state: FetcherState, o
   res.tokens = [await readMeta(rpc, key.currency0), await readMeta(rpc, key.currency1)];
   for (const t of res.tokens)
     add(`ERC20 metadata ${t.address}`, t.hasCode && t.decimals !== null, `hasCode=${t.hasCode} decimals=${t.decimals} symbol=${t.symbol}`);
+
+  // 4. ADR-008 history span — checked before any swap counting
+  const span = finalized - initBlock;
+  res.historySpanBlocks = str(span);
+  const spanOk = span <= MAX_HISTORY_SPAN;
+  add(`history span <= ${MAX_HISTORY_SPAN} blocks (ADR-008)`, spanOk, `finalized ${finalized} - Initialize ${initBlock} = ${span} blocks (~${(Number(span) / 86_400).toFixed(1)} days)`);
+  if (!spanOk) {
+    log("validate.skipCount", { poolId, reason: "ADR-008 history span", span });
+    finish();
+    res.meetsSelectionRule = false;
+    return res;
+  }
 
   // 5. Swap and ProtocolFeeUpdated counts (capped, ADR-004 #5)
   const counted = await fetchLogsParallel(

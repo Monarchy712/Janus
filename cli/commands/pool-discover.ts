@@ -29,6 +29,11 @@ export interface DiscoveryCandidate {
   tokenTier?: number;
 }
 
+/** Upper-case and map look-alike characters (USDT0 reports its symbol as "USD₮0"). */
+export function normalizeSymbol(s: string): string {
+  return s.normalize("NFKC").toUpperCase().replace(/₮/g, "T");
+}
+
 async function tokenMeta(rpc: Rpc, a: Hex) {
   const out: { symbol: string | null; decimals: number | null } = { symbol: null, decimals: null };
   for (const fn of ["symbol", "decimals"] as const) {
@@ -74,7 +79,7 @@ export async function discoverPools(rpc: Rpc, days: number, state: FetcherState,
   const counts = new Map<string, number>();
   if (all.length) {
     const minInit = all.reduce((m, c) => (BigInt(c.initBlock) < m ? BigInt(c.initBlock) : m), fin.block);
-    let batch = Math.min(all.length, 200);
+    let batch = Math.min(all.length, 1_000); // one OR pass if the provider accepts it; halves on error
     for (let i = 0; i < all.length; ) {
       const ids = all.slice(i, i + batch).map((c) => c.poolId);
       try {
@@ -109,7 +114,7 @@ export async function discoverPools(rpc: Rpc, days: number, state: FetcherState,
       c.tokens.push({ address: t, ...m, verified: VERIFIED_TOKENS[t] !== undefined });
     }
     const verified = c.tokens.every((t) => t.verified);
-    const symbols = c.tokens.every((t) => t.symbol !== null && WELL_KNOWN_SYMBOLS.has(t.symbol.toUpperCase()));
+    const symbols = c.tokens.every((t) => t.symbol !== null && WELL_KNOWN_SYMBOLS.has(normalizeSymbol(t.symbol)));
     c.tokenTier = verified ? 2 : symbols ? 1 : 0;
   }
   inWindow.sort((x, y) => (y.tokenTier ?? 0) - (x.tokenTier ?? 0) || Number(y.swapCount) - Number(x.swapCount));

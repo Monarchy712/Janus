@@ -1,0 +1,120 @@
+{
+  "schema": "janus.validation/0.1",
+  "chainId": 130,
+  "poolManager": "0x1f98400000000000000000000000000000000004",
+  "stateView": "0x86e8631a016f9068c3f085faf484ee3f5fdee8f2",
+  "poolId": "0xbd0f3a7cf4cf5f48ebe850474c8c0012fa5fe893ab811a8b8743a52b83aa8939",
+  "finalizedBlock": "65032031",
+  "finalizedSource": "finalized",
+  "pass": false,
+  "meetsSelectionRule": false,
+  "checks": [
+    {
+      "name": "chainId == 130",
+      "pass": true,
+      "detail": "chainId=130"
+    },
+    {
+      "name": "archive eth_call (Initialize binary search)",
+      "pass": true,
+      "detail": "28 archive eth_calls"
+    },
+    {
+      "name": "Initialize found",
+      "pass": true,
+      "detail": "block 15735331 (binary search: 15735331)"
+    },
+    {
+      "name": "PoolId recomputes",
+      "pass": true,
+      "detail": "keccak256(PoolKey)=0xbd0f3a7cf4cf5f48ebe850474c8c0012fa5fe893ab811a8b8743a52b83aa8939"
+    },
+    {
+      "name": "hooks == 0",
+      "pass": true,
+      "detail": "hooks=0x0000000000000000000000000000000000000000"
+    },
+    {
+      "name": "static fee (fee != 0x800000, fee <= 1,000,000)",
+      "pass": true,
+      "detail": "fee=3000"
+    },
+    {
+      "name": "currency0 non-zero (ERC20/ERC20)",
+      "pass": true,
+      "detail": "currency0=0x0555e30da8f98308edb960aa94c0db47230d2b9c"
+    },
+    {
+      "name": "ERC20 metadata 0x0555e30da8f98308edb960aa94c0db47230d2b9c",
+      "pass": true,
+      "detail": "hasCode=true decimals=8 symbol=WBTC"
+    },
+    {
+      "name": "ERC20 metadata 0x078d782b760474a361dda0af3839290b0ef57ad6",
+      "pass": true,
+      "detail": "hasCode=true decimals=6 symbol=USDC"
+    },
+    {
+      "name": "history span <= 5200000 blocks (ADR-008)",
+      "pass": false,
+      "detail": "finalized 65032031 - Initialize 15735331 = 49296700 blocks (~570.6 days)"
+    }
+  ],
+  "initialize": {
+    "blockNumber": "15735331",
+    "blockHash": "0xaced12f93b03cbd6248edee4a5d55e65223b8bfdd4b2f4f27309d1a5e3ac34a1",
+    "transactionHash": "0x90fca6a99a147bcc52718b3af825d01937c08ea211e7c54cc91594783e0efb59",
+    "transactionIndex": 6,
+    "logIndex": 12,
+    "sqrtPriceX96": "2435020749494010221244555372798",
+    "tick": 68511
+  },
+  "poolKey": {
+    "currency0": "0x0555e30da8f98308edb960aa94c0db47230d2b9c",
+    "currency1": "0x078d782b760474a361dda0af3839290b0ef57ad6",
+    "fee": 3000,
+    "tickSpacing": 60,
+    "hooks": "0x0000000000000000000000000000000000000000"
+  },
+  "tokens": [
+    {
+      "address": "0x0555e30da8f98308edb960aa94c0db47230d2b9c",
+      "decimals": 8,
+      "symbol": "WBTC",
+      "name": "Wrapped BTC",
+      "hasCode": true
+    },
+    {
+      "address": "0x078d782b760474a361dda0af3839290b0ef57ad6",
+      "decimals": 6,
+      "symbol": "USDC",
+      "name": "USDC",
+      "hasCode": true
+    }
+  ],
+  "swapCount": "not counted",
+  "historySpanBlocks": "49296700",
+  "swapCountCapped": false,
+  "protocolFeeUpdatedCount": "0",
+  "protocolFeeUpdatedCountComplete": false,
+  "archive": {
+    "block": "65032031",
+    "method": "StateView.getSlot0+PoolManager.extsload",
+    "ok": true,
+    "detail": "28 archive eth_calls"
+  },
+  "initSearch": {
+    "probes": 28,
+    "methods": {
+      "StateView.getSlot0": 27,
+      "PoolManager.extsload": 1
+    }
+  },
+  "logFetch": {
+    "largestKnownGoodRange": null,
+    "calls": 0,
+    "failures": 0,
+    "rateLimits": 0,
+    "concurrency": null
+  }
+}

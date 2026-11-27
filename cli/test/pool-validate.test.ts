@@ -71,6 +71,24 @@ describe("validatePool (mock transport)", () => {
   });
 });
 
+describe("ADR-008 history span", () => {
+  it("rejects a pool initialized more than 5,200,000 blocks before finalized, without counting swaps", async () => {
+    const rpc = mockChain([initLog(KEY, 100n), ...swaps(2_500)], { finalized: 5_200_101n });
+    const st = newFetcherState();
+    const r = await validatePool(rpc, ID, st);
+    expect(r.historySpanBlocks).toBe("5200001");
+    expect(r.checks.find((c) => c.name.startsWith("history span"))?.pass).toBe(false);
+    expect(r.swapCount).toBe("not counted");
+    expect(r.meetsSelectionRule).toBe(false);
+    expect(st.calls).toBe(0); // no eth_getLogs swap scan at all
+  });
+  it("accepts a span of exactly 5,200,000 blocks", async () => {
+    const r = await validatePool(mockChain([initLog(KEY, 100n), ...swaps(2_500)], { finalized: 5_200_100n, maxRange: 1_000_000n }), ID, newFetcherState());
+    expect(r.checks.find((c) => c.name.startsWith("history span"))?.pass).toBe(true);
+    expect(r.swapCount).toBe("2500");
+  });
+});
+
 describe("finalizedBlock fallback (ADR-006)", () => {
   it("uses latest - 43200 when the finalized tag is unsupported", async () => {
     const rpc = mockChain([initLog(KEY, 100n), ...swaps(2_100)], { finalized: 2_000n, noFinalizedTag: true });
