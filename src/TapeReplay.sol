@@ -17,6 +17,12 @@ import {ReplayRouter} from "./ReplayRouter.sol";
 import {TapeReader} from "./TapeReader.sol";
 import {TapeEvent, TapeKind} from "./types/TapeEvent.sol";
 import {Checkpoint, TickRec, PosRec} from "./types/Checkpoint.sol";
+import {FullMath} from "v4-core/src/libraries/FullMath.sol";
+
+/// @notice Optional hook view used by anchored mode (ADR-015).
+interface ICurrentFee {
+    function currentFee() external view returns (uint24);
+}
 
 /// @title TapeReplay
 /// @notice Replays a tape on a fresh local PoolManager (docs/REPLAY_SPEC.md). Phase 2: hookless CALIBRATE mode
@@ -171,6 +177,22 @@ abstract contract TapeReplay is Test, TapeReader {
     uint256 internal blockSwapGas; // gas of this block's swap calls (pool + hook), reset per block
     uint256 internal totalSwapGas;
     uint256 internal revTotal;
+    // anchored mode (ADR-015): residual re-anchoring arbitrageur
+    bool internal anchored;
+    ReplayRouter internal arb; // separate ARB router / Ledger actor
+    uint160 internal histSqrtP; // historical end-of-block price: last recorded Swap (or Initialize) so far
+    uint256 internal arbTrades;
+    uint256 internal arbVol0;
+    uint256 internal arbVol1;
+    int256 internal arbProfit; // token1 units, valued at the historical price
+    uint256 internal arbFee0;
+    uint256 internal arbFee1;
+    uint256 internal arbGas;
+    int128 internal blkArbA0; // this block's arb trade (caller delta: negative = paid by the arbitrageur)
+    int128 internal blkArbA1;
+    int256 internal blkArbProfit;
+    uint24 internal blkArbFeePips;
+    uint256 internal blkArbFeeAmount;
     // run labels (STEP 1): every TWIN run replays historical order sizes regardless of the hook's fee
     bool internal hookIsBaseline; // FixedFeeHook at the historical fee
     string internal hookName;
@@ -215,6 +237,7 @@ abstract contract TapeReplay is Test, TapeReader {
         }
         bg = new ReplayRouter(manager);
         st = new ReplayRouter(manager);
+        arb = new ReplayRouter(manager);
         manager.setProtocolFeeController(address(this));
         key = m.key;
         poolId = m.key.toId();
@@ -252,6 +275,83 @@ abstract contract TapeReplay is Test, TapeReader {
         blockSwapGas = 0;
         totalSwapGas = 0;
         revTotal = 0;
+        arbTrades = arbVol0 = arbVol1 = arbFee0 = arbFee1 = arbGas = 0;
+        arbProfit = 0;
+        histSqrtP = 0;
+        _clearBlockArb();
+    }
+
+    function _clearBlockArb() internal {
+        blkArbA0 = blkArbA1 = 0;
+        blkArbProfit = 0;
+        blkArbFeePips = 0;
+        blkArbFeeAmount = 0;
+    }
+
+    // ------------------------------------------------------------------ anchored mode (ADR-015)
+
+    /// @notice floor(sqrt(x)), Babylonian method.
+    function _isqrt(uint256 x) internal pure returns (uint256 z) {
+        if (x == 0) return 0;
+        z = x;
+        uint256 y = (x + 1) / 2;
+        while (y < z) {
+            z = y;
+            y = (x / y + y) / 2;
+        }
+    }
+
+    /// @notice No-arbitrage band [P(1-f), P/(1-f)] in sqrt-price space: [s·√(1-f), s/√(1-f)], f in pips.
+    function _band(uint160 s, uint24 f) internal pure returns (uint160 lo, uint160 hi) {
+        uint256 q = _isqrt((uint256(1_000_000 - f) << 192) / 1_000_000); // √(1-f) in Q96
+        lo = uint160(FullMath.mulDiv(s, q, 1 << 96));
+        hi = uint160(FullMath.mulDiv(s, 1 << 96, q));
+    }
+
+    /// @notice Value of a caller delta (a0, a1) at price P = (s/2^96)^2, in token1 units (positive = received).
+    function _arbValue(int256 a0, int256 a1, uint160 s) internal pure returns (int256) {
+        uint256 v = FullMath.mulDiv(FullMath.mulDiv(uint256(a0 < 0 ? -a0 : a0), s, 1 << 96), s, 1 << 96);
+        return (a0 < 0 ? -int256(v) : int256(v)) + a1;
+    }
+
+    /// @notice The fee the hook would charge now: its currentFee() view if it has one, else the last twin swap's fee.
+    function _arbFeePips() internal view returns (uint24) {
+        try ICurrentFee(address(key.hooks)).currentFee() returns (uint24 f) {
+            return f;
+        } catch {
+            return lastSwapFeeSeen;
+        }
+    }
+
+    /// @notice Arbitrage step: swap the twin back to the nearest edge of the band around the historical
+    ///         end-of-block price. Exact input, unexhaustible amount, band edge as the price limit.
+    function _anchor() internal {
+        _clearBlockArb();
+        if (!anchored || !twin || histSqrtP == 0) return;
+        (uint160 p,,,) = manager.getSlot0(poolId);
+        uint24 f = _arbFeePips();
+        (uint160 lo, uint160 hi) = _band(histSqrtP, f);
+        if (p >= lo && p <= hi) return;
+        bool zf = p > hi; // too expensive: sell token0
+        ReplayRouter.Call memory c = _call(ReplayRouter.Op.SWAP);
+        c.sp = IPoolManager.SwapParams(zf, -int256(1 << 100), zf ? hi : lo);
+        uint256 g0 = gasleft();
+        try arb.exec(c) returns (BalanceDelta d, BalanceDelta) {
+            arbGas += g0 - gasleft();
+            arbTrades++;
+            (blkArbA0, blkArbA1) = (d.amount0(), d.amount1());
+            blkArbProfit = _arbValue(blkArbA0, blkArbA1, histSqrtP);
+            arbProfit += blkArbProfit;
+            arbVol0 += uint256(int256(blkArbA0 < 0 ? -blkArbA0 : blkArbA0));
+            arbVol1 += uint256(int256(blkArbA1 < 0 ? -blkArbA1 : blkArbA1));
+            blkArbFeePips = f;
+            uint256 input = uint256(int256(zf ? -blkArbA0 : -blkArbA1));
+            blkArbFeeAmount = FullMath.mulDiv(input, f, 1_000_000); // input-token units
+            if (zf) arbFee0 += blkArbFeeAmount;
+            else arbFee1 += blkArbFeeAmount;
+        } catch (bytes memory err) {
+            _countRevert(err);
+        }
     }
 
     function _countRevert(bytes memory err) internal {
@@ -315,7 +415,10 @@ abstract contract TapeReplay is Test, TapeReader {
         // after a halt the state is not the historical one: later checkpoints are not compared
         if (!stats.halted) {
             _checkpointsUpTo(type(uint64).max);
-            if (curBlock != 0) _endBlock(curBlock, lastEvent.timestamp);
+            if (curBlock != 0) {
+                _anchor();
+                _endBlock(curBlock, lastEvent.timestamp);
+            }
         }
         if (bytes(failsPath).length != 0) vm.writeLine(failsPath, _summaryJson());
         if (bytes(swapsPath).length != 0 && vm.exists(swapsPath)) {
@@ -333,7 +436,10 @@ abstract contract TapeReplay is Test, TapeReader {
         _checkOrder(prev, e, index);
         if (e.blockNumber != curBlock) {
             _checkpointsUpTo(e.blockNumber - 1); // every checkpoint block < this block is complete
-            if (curBlock != 0) _endBlock(curBlock, prev.timestamp);
+            if (curBlock != 0) {
+                _anchor(); // ADR-015: historical events -> arbitrage -> strategy
+                _endBlock(curBlock, prev.timestamp);
+            }
             blockSwapGas = 0;
             curBlock = e.blockNumber;
             vm.roll(e.blockNumber);
@@ -347,6 +453,7 @@ abstract contract TapeReplay is Test, TapeReader {
         }
         else if (e.kind == TapeKind.DONATE) code = _donate(e, index);
         else code = _pfee(e, index);
+        if (e.kind == TapeKind.SWAP || e.kind == TapeKind.INIT) histSqrtP = e.sqrtPriceX96;
         if (manager.getNonzeroDeltaCount() != 0) stats.settleViolations++;
         stats.events++;
         stats.rawHash = keccak256(abi.encode(stats.rawHash, index, e.kind, code, _slot0Word(), _feeGrowthWord()));
@@ -910,7 +1017,8 @@ abstract contract TapeReplay is Test, TapeReader {
         if (twin) {
             s = string.concat(
                 s, '","hook":"', hookName, '","counterfactual":', _counterfactual() ? "true" : "false",
-                ',"orderFlowFixed":true,"feeMin":"', vm.toString(stats.swaps == 0 ? 0 : feeMin), '","feeMax":"', vm.toString(feeMax)
+                ',"orderFlowFixed":true,"anchored":', anchored ? "true" : "false", ',"arbTrades":"', vm.toString(arbTrades),
+                '","feeMin":"', vm.toString(stats.swaps == 0 ? 0 : feeMin), '","feeMax":"', vm.toString(feeMax)
             );
         }
         s = string.concat(

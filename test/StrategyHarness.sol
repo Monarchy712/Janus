@@ -19,6 +19,7 @@ abstract contract StrategyHarness is StrategyRunner {
     uint64 constant BAND_COOLDOWN = 300; // blocks (~5 min)
 
     bool internal useCurated;
+    bool internal anchoredRun = true; // ADR-015: anchored is the default for benchmark runs
 
     function _hookArgs(TapeMeta memory m, address[] memory routers) internal view override returns (bytes memory) {
         if (useCurated) return abi.encode(manager, address(this), CR_BASE, CR_MIN, CR_MAX, CR_K, CR_ALPHA, routers);
@@ -37,6 +38,7 @@ abstract contract StrategyHarness is StrategyRunner {
         _setUpTwin(TAPE, curated ? "CuratedRangeHook.sol:CuratedRangeHook" : "FixedFeeHook.sol:FixedFeeHook");
         if (benchFrom == 0) benchFrom = _defaultBenchFrom();
         feeBenchFrom = benchFrom;
+        anchored = anchoredRun;
         s = _replayAll(Mode.TWIN);
     }
 

@@ -254,7 +254,8 @@ abstract contract StrategyRunner is TapeReplay {
         );
         h = string.concat(
             h, '","labels":{"counterfactual":', _counterfactual() ? "true" : "false",
-            ',"orderFlowFixed":true,"backgroundLiquidityExogenous":true,"referencePriceEndogenous":true}}'
+            ',"orderFlowFixed":true,"anchored":', anchored ? "true" : "false",
+            ',"backgroundLiquidityExogenous":true,"referencePriceEndogenous":true}}'
         );
         _emitRaw(h);
     }
@@ -304,7 +305,12 @@ abstract contract StrategyRunner is TapeReplay {
         );
         s = string.concat(
             s, '","rebalanceGas":"', vm.toString(ledger[STRATEGY].gas), '","hookGasSwaps":"', vm.toString(blockSwapGas),
-            '","reverts":"', vm.toString(revTotal), '"}'
+            '","reverts":"', vm.toString(revTotal)
+        );
+        s = string.concat(
+            s, '","arbA0":"', vm.toString(blkArbA0), '","arbA1":"', vm.toString(blkArbA1), '","arbProfit":"',
+            vm.toString(blkArbProfit), '","arbFeePips":"', vm.toString(blkArbFeePips), '","arbFeeAmount":"',
+            vm.toString(blkArbFeeAmount), '","histSqrtP":"', vm.toString(histSqrtP), '"}'
         );
         _emitRaw(s);
     }

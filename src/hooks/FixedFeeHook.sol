@@ -47,6 +47,11 @@ contract FixedFeeHook {
         );
     }
 
+    /// @notice The LP fee this hook charges (ADR-015 anchored mode reads it).
+    function currentFee() external view returns (uint24) {
+        return fee;
+    }
+
     modifier onlyManager() {
         if (msg.sender != address(manager)) revert NotManager();
         _;

@@ -259,3 +259,22 @@ Format (from docs/IMPLEMENTATION_PLAN.md): `## ADR-NNN Title — Date — Status
 
   benchFrom 64,167,113 in all runs; budgets: FixedFee 54.36602 HYPE / 666.36346 UNI, Curated 54.38778 HYPE / 666.07763 UNI (the curated pool state at benchFrom already differs). FixedFee twins match history for the 3,743 swaps before benchFrom and diverge after it (strategy liquidity); CuratedRange twins diverge from the second swap (fee ≠ 2500).
 - **Consequences / caveats:** every strategy stays in range for all 3,339 blocks because the twin price is pinned after the 91% background withdrawal at block 64,238,616 (ADR-013 finding); CuratedRange's fee is low after benchFrom (≤ 3,040) for the same reason (little twin price movement → small EWMA). These numbers are sanity checks of the machinery, not economic conclusions.
+
+## ADR-015 Anchored mode: residual re-anchoring arbitrageur
+- **Date:** 2026-11-27
+- **Status:** Accepted (user decision; implemented, fallback not needed)
+- **Context:** ADR-013 finding: after the ~91% background withdrawal at block 64,238,616 the strategy is ~97% of active liquidity and fixed historical trade sizes barely move the twin price (pinned near 25,800 while history reached 26,399). Real arbitrageurs would keep the pool near the market.
+- **Decision:**
+  - Per block: historical events → checkpoint comparison → **arbitrage step** → strategy `onBlock`.
+  - Reference price: the tape's historical end-of-block price = `sqrtPriceX96` of the last recorded Swap in that block (or Initialize), carried forward when a block has no swap.
+  - If the twin price is outside the no-arbitrage band `[P_hist·(1−f), P_hist/(1−f)]` — in sqrt-price space `[s·√(1−f), s/√(1−f)]` with `√(1−f)` from an integer square root in Q96 — swap it back to the **nearest band edge**: exact input, amount `2^100` (never exhausted), the edge as `sqrtPriceLimitX96`. Inside the band nothing happens.
+  - `f` = the fee the hook would charge now: the hook's optional `currentFee()` view (CuratedRangeHook has it; added to FixedFeeHook), else the fee of the most recent twin Swap. Reasoning: an arbitrageur trades only while its marginal price after fee beats the reference, and that is exactly the band edge for the fee it will pay. Protocol fees are not included (this pool has none).
+  - Arbitrage swaps use a separate **ARB router** (Ledger actor ARB), pass through the hook like any swap (the EWMA sees them), and are **not** counted as historical swaps.
+  - Recorded per block (raw export): `arbA0`, `arbA1` (caller deltas; negative = paid by the arbitrageur), `arbProfit` = value of the deltas at the historical price in token1 units, `arbFeePips`, `arbFeeAmount` (= input × f / 1e6, input-token units), `histSqrtP`.
+  - Anchored is the **default for benchmark runs** (`anchoredRun = true` in the harness). Non-anchored runs stay available and are labelled `anchored: false` (orderFlowFixed-only). Raw headers carry `anchored`.
+- **Evidence:**
+  - `forge test --match-contract AnchorTest` → 6 passed: below-band and above-band deviations end **exactly** at the band edge; no trade inside the band or when not anchored; profit equals an independent hand formula on the actual deltas; fixtures (P=4: a0=−10, a1=+50 → 10; P=1: a0=+100, a1=−90 → 10; P=4: a0=−3, a1=+11 → −1); band factors exact at f = 19% (√0.81 = 0.9).
+  - `forge test --match-contract AnchoredTest` → FixedFeeHook, no strategy, anchored: **0 arbitrage trades**, raw hash = calibration `0x2191f069…a311`; same non-anchored.
+  - Full suite `75 tests passed, 0 failed`; TwinTest still 7,478/7,478 identical.
+  - Determinism: see the anchored matrix (ADR-017).
+- **Consequences:** The twin tracks the historical price within the fee band, so strategies see market-like prices after the withdrawal. The arbitrageur's trades are endogenous to the twin, so LVR-type metrics stay labelled REANCHORING. Arb profit is a diagnostic and is never added to LVR.
