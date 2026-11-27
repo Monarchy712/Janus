@@ -6,8 +6,10 @@ to stderr and prints its result to stdout.
 ## Setup
 
 ```bash
-git clone --recurse-submodules <repo-url> janus && cd janus
-forge build                                  # Foundry 1.9.0, solc 0.8.26
+git clone <repo-url> janus && cd janus
+git submodule update --init --depth 1 lib/forge-std lib/v4-core   # only these and v4-core's solmate are needed
+git -C lib/v4-core submodule update --init --depth 1 lib/solmate
+forge build                                  # Foundry 1.9.0, solc 0.8.26; remappings only from remappings.txt (ADR-023)
 npm ci                                       # Node >= 22.12
 cp .env.example .env                         # only for commands marked RPC; never commit .env
 ```
@@ -69,7 +71,7 @@ the README. Example: `examples/hooks/StepFeeHook.sol`.
 | `reports/raw/<tape>/<runId>.jsonl` | header with labels, then one record per tape block from `benchFrom` |
 | `reports/raw/<tape>/<runId>.run.json` | deployed hook/strategy codehashes and the raw-export hash recorded by forge |
 | `reports/results.json` | metrics per run and segment, arbitrage identity, headlines |
-| `reports/tearsheet.json` | schema `janus.tearsheet/0.1` (`schemas/tearsheet-v0.1.json`), canonical hash |
+| `reports/tearsheet.json` | schema `janus.tearsheet/0.1` (`schemas/tearsheet-v0.1.json`), canonical hash; binds code content via `tool.codeBinding`, `gitCommit` is informational (ADR-022) |
 | `reports/index.html` | the report |
 
 ## Tests

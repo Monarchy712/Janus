@@ -64,5 +64,7 @@ Schedule and cuts per ADR-002; see docs/DECISIONS.md.
 
 - [x] Demo script (docs/DEMO_SCRIPT.md) — owner: Claude — done: 2026-11-28 — evidence: every live command run from the repo root (tape verify, calibrate, TwinTest -vv, benchmark --skip-forge, sed/head on config and example)
 
+- [x] ADR-022 code-content binding + ADR-023 clone-independent build + fast clone — owner: Claude — done: 2026-11-28 — evidence: docs-only commit keeps the hash, code change changes it; full clone and minimal-submodule clone → same canonical hash 0xc7706c0c…94c8; R-01 byte-identical; option (b) clone ≈61 s vs 980 s for (a)
+
 ## P8 Final validation and submission — Dec 2 (Dec 3 buffer + submission only)
 - [ ] P8 Final validation (incl. README) — owner: — started: — done: — evidence:

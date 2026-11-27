@@ -2,7 +2,32 @@
   "schema": "janus.tearsheet/0.1",
   "tool": {
     "version": "0.1.0",
-    "gitCommit": "a040c85d5493b36235976573365f53eea9ac8861",
+    "gitCommit": "1ec8a5949128ea59fec4a6671db4286cec8e2568",
+    "codeBinding": {
+      "paths": {
+        "src": "3f3350ad21c9c20342b5bef01785c38dbcec44cf",
+        "cli": "a775418e37d738b851e837639a00ea2846691073",
+        "test": "62f630a35fb96e9c7659d147440a48a665f0f3ee",
+        "examples": "f70e12ae741aea0501327fc545f41b573f620837",
+        "schemas": "20a9a35973af1112739c2d54dd3ee95dead76640",
+        "foundry.toml": "5f134b8f5673542407112343acf3f18ed99ec662",
+        "remappings.txt": "c217c4f9c4850fa4b709ac6de2bbb2408a055843",
+        "package.json": "b4a38d77e0ff651989b695a8adae56710b495750",
+        "package-lock.json": "74444f4a558ac92ebd462bf3d6d4108efaa06d6d",
+        "janus.config.json": "cc94af60523ac472536a1534805dfd426dceacb1",
+        "tapes/0x91891dfdad067e0b5e35d0ed2e8d965568c46e484619bda77ce6342a74dfb0e0": "a1d03468bb72cb569c4654d377910401e9eb7db1"
+      },
+      "submodules": {
+        "lib/forge-std": {
+          "recorded": "1801b0541f4fda118a10798fd3486bb7051c5dd6",
+          "checkedOut": "1801b0541f4fda118a10798fd3486bb7051c5dd6"
+        },
+        "lib/v4-core": {
+          "recorded": "e50237c43811bd9b526eff40f26772152a42daba",
+          "checkedOut": "e50237c43811bd9b526eff40f26772152a42daba"
+        }
+      }
+    },
     "forgeVersion": "forge Version: 1.9.0",
     "solc": "0.8.26",
     "v4CorePin": "v4.0.0@e50237c43811bd9b526eff40f26772152a42daba",
@@ -41,8 +66,8 @@
       "hook": {
         "name": "FixedFeeHook",
         "artifact": "FixedFeeHook.sol:FixedFeeHook",
-        "runtimeCodehash": "0x31fe432099f3c5c7fb84ba3be7c9ad131721fd14c558864cce5dddfe4feae36e",
-        "buildInfoHash": "0xd657a3749e09806537f36c044def3b8d0c4eae30670983483f06c270e7485a90",
+        "runtimeCodehash": "0xa558b12095ff8d00adb76d28e6acb308e0240e23f95c339a85a47c0dbbd5c192",
+        "buildInfoHash": "0x49d1345f696bdc0e0c8de544ce8b6b3df00d1672f7ffead98e794b438e92c80c",
         "address": "0x44440000000000000000000000000000000008c0",
         "permissions": "0x08C0",
         "constructorArgs": {
@@ -60,8 +85,8 @@
       },
       "strategy": {
         "name": "StaticRange",
-        "runtimeCodehash": "0xbe8e3d8c659ff6defa1d29d3d88104bde8303c2f442e7d9e2fcb4837f846d644",
-        "buildInfoHash": "0xd820a42c221aeae8394f681e4423b2b2e255848974a1e85bf8caf7406892b5b1",
+        "runtimeCodehash": "0x9464464305171f443ea1abfcf5253fc702903074fe03b9d9ca33719487b3e2f2",
+        "buildInfoHash": "0xe74026cde880a7924020478b65b52775c8b16ca9bc69f68e3e6b368a40766794",
         "params": {
           "width": "250"
         }
@@ -519,8 +544,8 @@
       "hook": {
         "name": "FixedFeeHook",
         "artifact": "FixedFeeHook.sol:FixedFeeHook",
-        "runtimeCodehash": "0x31fe432099f3c5c7fb84ba3be7c9ad131721fd14c558864cce5dddfe4feae36e",
-        "buildInfoHash": "0xd657a3749e09806537f36c044def3b8d0c4eae30670983483f06c270e7485a90",
+        "runtimeCodehash": "0xa558b12095ff8d00adb76d28e6acb308e0240e23f95c339a85a47c0dbbd5c192",
+        "buildInfoHash": "0x49d1345f696bdc0e0c8de544ce8b6b3df00d1672f7ffead98e794b438e92c80c",
         "address": "0x44440000000000000000000000000000000008c0",
         "permissions": "0x08C0",
         "constructorArgs": {
@@ -538,8 +563,8 @@
       },
       "strategy": {
         "name": "BandRebalance",
-        "runtimeCodehash": "0x7e95ca437f1ead1bbd4fc5a3cc610a781698b5ba6d3992877110bbceb92ad47b",
-        "buildInfoHash": "0xa491d53b09030616014ca9c24e6e86b168731e1e1cdd2fb77fbbf38b0e6086c9",
+        "runtimeCodehash": "0x51152c29daa59c0f1a0e4f7aeb414b72f51a16141565496f810cd0ad8ece23d3",
+        "buildInfoHash": "0x75c3fe63aad8805528dd85721c05f375f255a8937c5da933403898abdb6f38e0",
         "params": {
           "width": "250",
           "margin": "235",
@@ -999,8 +1024,8 @@
       "hook": {
         "name": "CuratedRangeHook",
         "artifact": "CuratedRangeHook.sol:CuratedRangeHook",
-        "runtimeCodehash": "0xce1ea42dcea40f2b59d3aa10529f66e9933746fd512480a933ec360d344cbd7c",
-        "buildInfoHash": "0x21a167e9ac396c7b4449fd6b33913c89f3116315c6994be8dab257d3a88bf611",
+        "runtimeCodehash": "0x1f8a27dd7ebaeedbef5ddde5cc4d184a93260434e2c213082f0d709f2687d451",
+        "buildInfoHash": "0xa8e0073246de9ca09f1f8ea5806b99f371f4dec5c03f7737a252a52c999f5f09",
         "address": "0x44440000000000000000000000000000000008c0",
         "permissions": "0x08C0",
         "constructorArgs": {
@@ -1030,8 +1055,8 @@
       },
       "strategy": {
         "name": "StaticRange",
-        "runtimeCodehash": "0xbe8e3d8c659ff6defa1d29d3d88104bde8303c2f442e7d9e2fcb4837f846d644",
-        "buildInfoHash": "0xd820a42c221aeae8394f681e4423b2b2e255848974a1e85bf8caf7406892b5b1",
+        "runtimeCodehash": "0x9464464305171f443ea1abfcf5253fc702903074fe03b9d9ca33719487b3e2f2",
+        "buildInfoHash": "0xe74026cde880a7924020478b65b52775c8b16ca9bc69f68e3e6b368a40766794",
         "params": {
           "width": "250"
         }
@@ -1489,8 +1514,8 @@
       "hook": {
         "name": "CuratedRangeHook",
         "artifact": "CuratedRangeHook.sol:CuratedRangeHook",
-        "runtimeCodehash": "0xce1ea42dcea40f2b59d3aa10529f66e9933746fd512480a933ec360d344cbd7c",
-        "buildInfoHash": "0x21a167e9ac396c7b4449fd6b33913c89f3116315c6994be8dab257d3a88bf611",
+        "runtimeCodehash": "0x1f8a27dd7ebaeedbef5ddde5cc4d184a93260434e2c213082f0d709f2687d451",
+        "buildInfoHash": "0xa8e0073246de9ca09f1f8ea5806b99f371f4dec5c03f7737a252a52c999f5f09",
         "address": "0x44440000000000000000000000000000000008c0",
         "permissions": "0x08C0",
         "constructorArgs": {
@@ -1520,8 +1545,8 @@
       },
       "strategy": {
         "name": "BandRebalance",
-        "runtimeCodehash": "0x7e95ca437f1ead1bbd4fc5a3cc610a781698b5ba6d3992877110bbceb92ad47b",
-        "buildInfoHash": "0xa491d53b09030616014ca9c24e6e86b168731e1e1cdd2fb77fbbf38b0e6086c9",
+        "runtimeCodehash": "0x51152c29daa59c0f1a0e4f7aeb414b72f51a16141565496f810cd0ad8ece23d3",
+        "buildInfoHash": "0x75c3fe63aad8805528dd85721c05f375f255a8937c5da933403898abdb6f38e0",
         "params": {
           "width": "250",
           "margin": "235",
@@ -1981,8 +2006,8 @@
       "hook": {
         "name": "StepFeeHook",
         "artifact": "StepFeeHook.sol:StepFeeHook",
-        "runtimeCodehash": "0xd4c8568166ef5f5f10f8c5e450eae4f67ea04e5911cd8600765fe717589a8bf8",
-        "buildInfoHash": "0xa00bff8756356f6409b3bbb34789588aff394f44f53a02696a09a73769bad9a5",
+        "runtimeCodehash": "0x4f84371bb0b9998d5ee1b33a5430cd47b92546ca1e02505d0c1e69c50c23325d",
+        "buildInfoHash": "0x1128927b4cda4d711bed1c6644caf6786f1bbb543f2f54b1b7a0ca3e43e5e9d5",
         "address": "0x4444000000000000000000000000000000000080",
         "permissions": "0x0080",
         "constructorArgs": {
@@ -2002,8 +2027,8 @@
       },
       "strategy": {
         "name": "StaticRange",
-        "runtimeCodehash": "0xbe8e3d8c659ff6defa1d29d3d88104bde8303c2f442e7d9e2fcb4837f846d644",
-        "buildInfoHash": "0xd820a42c221aeae8394f681e4423b2b2e255848974a1e85bf8caf7406892b5b1",
+        "runtimeCodehash": "0x9464464305171f443ea1abfcf5253fc702903074fe03b9d9ca33719487b3e2f2",
+        "buildInfoHash": "0xe74026cde880a7924020478b65b52775c8b16ca9bc69f68e3e6b368a40766794",
         "params": {
           "width": "250"
         }
@@ -2824,6 +2849,6 @@
     "lvr": "REANCHORING (LVR proxy vs historical pool price, not true LVR)"
   },
   "hashes": {
-    "canonicalTearsheetHash": "0x8fd16ce7ac7373543be306c97d6c29767b0827afa6a9440d1a85e52a73ef8b80"
+    "canonicalTearsheetHash": "0xc7706c0c0f9faf873731310a7592dc71c1e76b726a4327872c8be7a0a9e494c8"
   }
 }
