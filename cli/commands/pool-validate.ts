@@ -304,7 +304,18 @@ export async function probeRpc(rpc: Rpc, poolId: Hex | null, chain: ChainCfg = C
       archive = { block: str(old), ok: false, detail: errorMessage(e).slice(0, 200) };
     }
   }
-  const probePool = poolId ?? (addr ? await busiestPool(rpc, addr.poolManager, finalized) : null);
+  // the busiest-pool lookup is itself an unfiltered getLogs; if the provider refuses it, probe with the zero PoolId
+  // (a range test needs a filter, not matches) and record why
+  let probePool = poolId;
+  let probePoolSource = poolId ? "--pool" : "most Swap logs in the last 200 finalized blocks";
+  if (!probePool && addr) {
+    try {
+      probePool = await busiestPool(rpc, addr.poolManager, finalized);
+    } catch (e) {
+      probePoolSource = `zero PoolId (busiest-pool lookup failed: ${errorMessage(e).slice(0, 120)})`;
+    }
+    probePool ??= `0x${"0".repeat(64)}` as Hex;
+  }
   const sizes = [finalized + 1n, 10_000_000n, 1_000_000n, 100_000n, 10_000n, 5_000n, 2_000n, 1_000n, 500n, 100n, 10n, 1n];
   const attempts: { size: string; ok: boolean; logs?: number; reason?: string }[] = [];
   let largest: bigint | null = null;
@@ -331,7 +342,7 @@ export async function probeRpc(rpc: Rpc, poolId: Hex | null, chain: ChainCfg = C
     contracts,
     archive,
     probePool,
-    probePoolSource: poolId ? "--pool" : "most Swap logs in the last 200 finalized blocks",
+    probePoolSource,
     largestPoolFilteredGetLogsRange: largest === null ? null : str(largest),
     attempts,
   };
