@@ -97,7 +97,7 @@ export function buildProgram(): Command {
         const days = Number(o.days);
         if (!Number.isInteger(days) || days <= 0) throw new UsageError("--days must be a positive integer");
         const exclude = new Set(o.exclude.split(",").filter(Boolean).map((x) => poolArg(x)));
-        const r = await discoverPools(makeRpc(rpcUrlFromEnv()), days, newFetcherState(), exclude);
+        const r = await discoverPools(makeRpc(rpcUrlFromEnv()), days, newFetcherState(), exclude, ".cache");
         writeJson(o.out, r);
         process.stdout.write(JSON.stringify({ ...r, all: `${r.all.length} pools (see ${o.out})` }, null, 2) + "\n");
         return r.ranked.length ? ExitCode.OK : ExitCode.VALIDATION_FAILED;

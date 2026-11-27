@@ -1,4 +1,5 @@
-import { decodeFunctionResult, encodeFunctionData } from "viem";
+import { decodeFunctionResult, encodeFunctionData, keccak256, stringToBytes } from "viem";
+import { fsWindowCache } from "../lib/cache.js";
 import { ADDRESSES, DYNAMIC_FEE_FLAG, ERC20_META_ABI, MAX_LP_FEE, TOPIC } from "../lib/abi.js";
 import { finalizedBlock } from "../lib/finality.js";
 import { errorMessage, log } from "../lib/log.js";
@@ -49,7 +50,14 @@ async function tokenMeta(rpc: Rpc, a: Hex) {
   return out;
 }
 
-export async function discoverPools(rpc: Rpc, days: number, state: FetcherState, exclude: Set<string>) {
+/** Window cache for a filter, keyed by a hash of its topics (ADR-007 resumability). */
+function cacheFor(dir: string | undefined, label: string, topics: unknown) {
+  if (!dir) return undefined;
+  const h = keccak256(stringToBytes(JSON.stringify(topics))).slice(2, 18);
+  return fsWindowCache(`${dir}/discover/${label}-${h}`);
+}
+
+export async function discoverPools(rpc: Rpc, days: number, state: FetcherState, exclude: Set<string>, cacheDir?: string) {
   const chainId = await rpc.chainId();
   const addr = ADDRESSES[chainId];
   if (!addr) throw new Error(`unsupported chain ${chainId}`);
@@ -59,6 +67,8 @@ export async function discoverPools(rpc: Rpc, days: number, state: FetcherState,
   // 1. Initialize events in the window
   const inits = await fetchLogsParallel(rpc, { address: addr.poolManager, topics: [TOPIC.INITIALIZE] }, fromBlock, fin.block, state, {
     label: `discover init ${days}d`,
+    align: true,
+    cache: cacheFor(cacheDir, "init", [TOPIC.INITIALIZE]),
   });
   const all: DiscoveryCandidate[] = [];
   let seen = 0;
@@ -85,6 +95,8 @@ export async function discoverPools(rpc: Rpc, days: number, state: FetcherState,
       try {
         const r = await fetchLogsParallel(rpc, { address: addr.poolManager, topics: [TOPIC.SWAP, ids] }, minInit, fin.block, state, {
           label: `discover swaps batch ${i}-${i + ids.length}`,
+          align: true,
+          cache: cacheFor(cacheDir, "swaps", [TOPIC.SWAP, ids]),
         });
         for (const l of r.logs) counts.set(lower(l.topics[1] as Hex), (counts.get(lower(l.topics[1] as Hex)) ?? 0) + 1);
         i += ids.length;

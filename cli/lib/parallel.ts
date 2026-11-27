@@ -18,6 +18,8 @@ export interface ParallelOptions {
   sleep?: (ms: number) => Promise<void>;
   /** max window size; default: the fetcher's largest known-good size */
   windowSize?: bigint;
+  /** align window starts to multiples of the window size, so reruns with a later toBlock reuse cached windows */
+  align?: boolean;
   /** "desc" processes the newest windows first (capped counts finish sooner on active pools). Default "asc". */
   order?: "asc" | "desc";
 }
@@ -80,7 +82,13 @@ export async function fetchLogsParallel(
   }
   const size = opts.windowSize ?? state.knownGood ?? 1_000n;
   const windows: { from: bigint; to: bigint }[] = [];
-  for (let f = fromBlock; f <= toBlock; f += size) windows.push({ from: f, to: f + size - 1n > toBlock ? toBlock : f + size - 1n });
+  for (let f = fromBlock; f <= toBlock; ) {
+    let end = f + size - 1n;
+    if (opts.align) end = (f / size) * size + size - 1n; // grid-aligned boundary
+    if (end > toBlock) end = toBlock;
+    windows.push({ from: f, to: end });
+    f = end + 1n;
+  }
   if (opts.order === "desc") windows.reverse();
 
   if (windows.length > 500) {

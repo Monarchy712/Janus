@@ -58,6 +58,21 @@ describe("fetchLogsParallel", () => {
     expect(r.concurrency.min).toBeLessThan(4);
   });
 
+  it("align: window starts sit on a fixed grid, so a later toBlock reuses cached windows", async () => {
+    const store = new Map<string, RawLog[]>();
+    const cache = { get: (a: bigint, b: bigint) => store.get(`${a}-${b}`), put: (a: bigint, b: bigint, l: RawLog[]) => void store.set(`${a}-${b}`, l) };
+    const rpc = mockChain(logs, { finalized: 2_999n });
+    const st = newFetcherState();
+    st.knownGood = 100n;
+    const r1 = await fetchLogsParallel(rpc, filter, 37n, 2_500n, st, { cache, align: true });
+    expect(r1.ledger[0]).toMatchObject({ from: 37n, to: 99n });
+    expect(r1.ledger[1]).toMatchObject({ from: 100n, to: 199n });
+    const calls = st.calls;
+    const r2 = await fetchLogsParallel(rpc, filter, 137n, 2_999n, st, { cache, align: true });
+    expect(r2.logs).toHaveLength(2_999 - 137 + 1);
+    expect(st.calls - calls).toBe(6); // only 137-199 and 2,500-2,999 are new
+  });
+
   it("serves windows from the cache", async () => {
     const store = new Map<string, RawLog[]>();
     const cache = { get: (a: bigint, b: bigint) => store.get(`${a}-${b}`), put: (a: bigint, b: bigint, l: RawLog[]) => void store.set(`${a}-${b}`, l) };
