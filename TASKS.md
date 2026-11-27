@@ -62,5 +62,7 @@ Schedule and cuts per ADR-002; see docs/DECISIONS.md.
 
 - [x] E-01 Clean clone (ADR-021) — owner: Claude — done: 2026-11-28 — evidence: /tmp/janus-clean at a040c85, no RPC/.env: forge test 81 passed, npm test 62 passed, calibrate FAIL 0, benchmark canonical hash 0x8fd16ce7…8b80 = main repo; results and raw exports byte-identical
 
+- [x] Demo script (docs/DEMO_SCRIPT.md) — owner: Claude — done: 2026-11-28 — evidence: every live command run from the repo root (tape verify, calibrate, TwinTest -vv, benchmark --skip-forge, sed/head on config and example)
+
 ## P8 Final validation and submission — Dec 2 (Dec 3 buffer + submission only)
 - [ ] P8 Final validation (incl. README) — owner: — started: — done: — evidence:
