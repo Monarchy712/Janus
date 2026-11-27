@@ -11,7 +11,7 @@ Schedule and cuts per ADR-002; see docs/DECISIONS.md.
 
 ## Phase 0 follow-ups (ADR-004) — Nov 27
 - [x] ADR-004.1 MIT MockToken replaces solmate MockERC20 — owner: Claude — started: 2026-11-27 — done: 2026-11-27 — evidence: `forge test` → MockTokenTest `8 passed; 0 failed`, SmokeTest `[PASS] test_smoke_initialize_addLiquidity_swap()`; `9 tests passed, 0 failed, 0 skipped`
-- [ ] ADR-004.2 LiquidityAmounts own MIT implementation — deferred to P5
+- [x] ADR-004.2 LiquidityAmounts own MIT implementation — owner: Claude — done: 2026-11-27 — evidence: `forge test --match-contract LiquidityAmountsTest` → 4 passed (differential fuzz vs the v4-core copy: liquidity-for-amounts incl. revert behaviour, amounts-for-liquidity, single-sided; round trip never exceeds amounts), 256 runs each
 - [x] ADR-004.4 Adaptive log fetcher (full range, halve to 1 block, reuse largest good size) — owner: Claude — started: 2026-11-27 — done: 2026-11-27 — evidence: `npm test` → cli/test/logs.test.ts 6 tests pass (full-range first, halving to 1 block, known-good reuse, cap, 429 backoff); `Tests 18 passed (18)`
 - [x] ADR-004.5 Swap count capped at 30,001 (">30,000") — owner: Claude — started: 2026-11-27 — done: 2026-11-27 — evidence: `npm test` → pool-validate.test.ts "reports '>30000' and stops counting at the cap" passes
 
@@ -37,8 +37,8 @@ Schedule and cuts per ADR-002; see docs/DECISIONS.md.
 - [ ] P4-T2 CuratedRangeHook — owner: — started: — done: — evidence:
 
 ## P5 Strategies — Nov 30 (T1 + StaticRange), Dec 1 (BandRebalance)
-- [ ] P5-T1 IStrategy, runner and Ledger — owner: — started: — done: — evidence:
-- [ ] P5-T2 StaticRange and BandRebalance — owner: — started: — done: — evidence:
+- [x] P5-T1 IStrategy, runner and Ledger — owner: Claude — started: 2026-11-27 — done: 2026-11-27 — evidence: `forge test --match-contract StrategyTest` → `[PASS] test_regression_and_V04_neverDeploying()` (never-deploying strategy: twin rawHash = calibration 0x2191f069…a311; called once per tape block from benchFrom with the post-block state), `[PASS] test_V02_V03_staticRange()` (budget respected, idle never negative, background position liquidity 0 mismatches at 15 checkpoints); ADR-013
+- [x] P5-T2 StaticRange and BandRebalance — owner: Claude — started: 2026-11-27 — done: 2026-11-27 — evidence: `forge test --match-contract StrategiesTest` → 5 passed (U-08 alignment fuzz incl. negative ticks, width check, margin/cooldown); `[PASS] test_I09_static_vs_band()` (separate ledgers, same budget, static 0 rebalances, band > 0); full suite `63 tests passed, 0 failed`
 
 ## P6 Metrics — Dec 1
 - [ ] P6-T1 Raw export — owner: — started: — done: — evidence:

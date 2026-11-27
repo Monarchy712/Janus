@@ -93,6 +93,7 @@ abstract contract TapeReplay is Test, TapeReader {
         uint256 checkpointMismatches;
         uint256 checkpointFieldMismatches;
         uint256 settleViolations; // V-01
+        uint256 bgPositionLiquidityMismatches; // V-03: background position liquidity vs checkpoints
         bytes32 rawHash;
         // classifier (Phase 3)
         uint256[5] modeCount; // indexed by M_*
@@ -157,6 +158,19 @@ abstract contract TapeReplay is Test, TapeReader {
     uint256 internal twinCursor;
     bytes32 internal histPoolId;
     bool internal noReports; // in-process passes (e.g. TwinTest's reference calibration) write no files
+    ReplayRouter internal st; // strategy router (separate from background; STRATEGY_SPEC / CLAUDE.md constraint 4)
+    uint256 internal worldNonce; // hook address namespace per world, so a new world never inherits hook storage
+    // divergent-twin bookkeeping (P4-T2)
+    bytes4[] internal revSel;
+    mapping(bytes4 => uint256) internal revCount;
+    uint24 internal feeMin;
+    uint24 internal feeMax;
+    uint256 internal blockSwapGas; // gas of this block's swap calls (pool + hook), reset per block
+    uint256 internal totalSwapGas;
+    uint256 internal revTotal;
+    // run labels (STEP 1): every TWIN run replays historical order sizes regardless of the hook's fee
+    bool internal hookIsBaseline; // FixedFeeHook at the historical fee
+    string internal hookName;
     string internal swapsFinalPath; // swaps.jsonl is replaced only when its content changes
 
     // ------------------------------------------------------------------ setup
@@ -197,12 +211,14 @@ abstract contract TapeReplay is Test, TapeReader {
             }
         }
         bg = new ReplayRouter(manager);
+        st = new ReplayRouter(manager);
         manager.setProtocolFeeController(address(this));
         key = m.key;
         poolId = m.key.toId();
         require(PoolId.unwrap(poolId) == m.poolId, "meta PoolKey does not hash to poolId");
         vm.label(address(manager), "PoolManager");
         vm.label(address(bg), "BackgroundRouter");
+        vm.label(address(st), "StrategyRouter");
     }
 
     /// @notice Fresh world for a second run (Calibrate determinism test, ADR-003 #21).
@@ -224,7 +240,30 @@ abstract contract TapeReplay is Test, TapeReader {
         curBlock = 0;
         failLinesWritten = 0;
         twinCursor = 0;
+        for (uint256 i; i < revSel.length; ++i) delete revCount[revSel[i]];
+        delete revSel;
+        feeMin = type(uint24).max;
+        feeMax = 0;
+        blockSwapGas = 0;
+        totalSwapGas = 0;
+        revTotal = 0;
     }
+
+    function _countRevert(bytes memory err) internal {
+        bytes4 s = err.length >= 4 ? bytes4(err) : bytes4(0);
+        if (revCount[s] == 0) revSel.push(s);
+        revCount[s]++;
+        revTotal++;
+    }
+
+    /// @notice true for every run whose results are not historical (a non-baseline hook, or strategy liquidity)
+    function _counterfactual() internal view virtual returns (bool) {
+        return twin && !hookIsBaseline;
+    }
+
+    /// @notice Strategy/runner extension point: called once per tape block after that block's events and
+    ///         checkpoint comparison, before the next block (STRATEGY_SPEC "Timing", V-04).
+    function _endBlock(uint64 bn, uint64 ts) internal virtual {}
 
     // ------------------------------------------------------------------ data sources (overridable in tests)
 
@@ -269,7 +308,10 @@ abstract contract TapeReplay is Test, TapeReader {
 
     function _finish() internal {
         // after a halt the state is not the historical one: later checkpoints are not compared
-        if (!stats.halted) _checkpointsUpTo(type(uint64).max);
+        if (!stats.halted) {
+            _checkpointsUpTo(type(uint64).max);
+            if (curBlock != 0) _endBlock(curBlock, lastEvent.timestamp);
+        }
         if (bytes(failsPath).length != 0) vm.writeLine(failsPath, _summaryJson());
         if (bytes(swapsPath).length != 0 && vm.exists(swapsPath)) {
             // replace swaps.jsonl only if it changed, so a deterministic re-run never truncates it under a reader
@@ -286,6 +328,8 @@ abstract contract TapeReplay is Test, TapeReader {
         _checkOrder(prev, e, index);
         if (e.blockNumber != curBlock) {
             _checkpointsUpTo(e.blockNumber - 1); // every checkpoint block < this block is complete
+            if (curBlock != 0) _endBlock(curBlock, prev.timestamp);
+            blockSwapGas = 0;
             curBlock = e.blockNumber;
             vm.roll(e.blockNumber);
             vm.warp(e.timestamp);
@@ -343,6 +387,7 @@ abstract contract TapeReplay is Test, TapeReader {
             return MATCH;
         } catch (bytes memory err) {
             stats.modifyFail++;
+            _countRevert(err);
             _noteFail(index, e, "MODIFY", F_REVERT, err);
             return F_REVERT;
         }
@@ -357,6 +402,7 @@ abstract contract TapeReplay is Test, TapeReader {
             return MATCH;
         } catch (bytes memory err) {
             stats.donateFail++;
+            _countRevert(err);
             _noteFail(index, e, "DONATE", F_REVERT, err);
             return F_REVERT;
         }
@@ -368,6 +414,7 @@ abstract contract TapeReplay is Test, TapeReader {
             return MATCH;
         } catch (bytes memory err) {
             stats.pfeeFail++;
+            _countRevert(err);
             _noteFail(index, e, "PFEE", F_REVERT, err);
             return F_REVERT;
         }
@@ -427,11 +474,15 @@ abstract contract TapeReplay is Test, TapeReader {
         _clearRun();
         _setUpWorldWith(m);
         histPoolId = m.poolId;
-        address[] memory routers = new address[](1);
+        address[] memory routers = new address[](2);
         routers[0] = address(bg);
-        hookAddr = address(_hookFlags() ^ (uint160(0x4444) << 144));
+        routers[1] = address(st);
+        hookAddr = address(_hookFlags() ^ (uint160(0x4444 + worldNonce) << 144));
+        worldNonce++;
         deployCodeTo(hookArtifact, _hookArgs(m, routers), hookAddr);
         vm.label(hookAddr, "Hook");
+        hookName = hookArtifact;
+        hookIsBaseline = keccak256(bytes(hookArtifact)) == keccak256("FixedFeeHook.sol:FixedFeeHook");
         // HOOK_SPEC "Twin pool key": same currencies and tick spacing, fee = DYNAMIC_FEE_FLAG, hooks = hook
         key = PoolKey({
             currency0: m.key.currency0,
@@ -465,16 +516,30 @@ abstract contract TapeReplay is Test, TapeReader {
         ReplayRouter.Call memory c = _call(ReplayRouter.Op.SWAP);
         c.sp = IPoolManager.SwapParams(zf, amt, limit);
         vm.recordLogs();
+        uint256 g0 = gasleft();
         try bg.exec(c) {
+            uint256 used = g0 - gasleft();
+            blockSwapGas += used;
+            totalSwapGas += used;
             code = _compareSwapLog(e);
+            uint24 fee = _lastSwapFee();
+            if (fee < feeMin) feeMin = fee;
+            if (fee > feeMax) feeMax = fee;
         } catch (bytes memory err) {
             vm.getRecordedLogs();
             code = F_REVERT;
+            _countRevert(err);
             _noteFail(index, e, "TWIN_SWAP", F_REVERT, err);
         }
         _countSwap(code);
         swapModes.push(code == MATCH ? M_EXACT_IN : M_FAIL); // per-swap outcome only
         if (code != MATCH) failRecs.push(FailRec(index, e.blockNumber, R_NO_MATCH, code));
+    }
+
+    uint24 internal lastSwapFeeSeen;
+
+    function _lastSwapFee() internal view returns (uint24) {
+        return lastSwapFeeSeen;
     }
 
     // ------------------------------------------------------------------ Phase 3 classifier
@@ -672,13 +737,14 @@ abstract contract TapeReplay is Test, TapeReader {
         }
     }
 
-    function _compareSwapLog(TapeEvent memory e) internal view returns (uint8) {
+    function _compareSwapLog(TapeEvent memory e) internal returns (uint8) {
         Vm.Log[] memory logs = vm.getRecordedLogs();
         for (uint256 i; i < logs.length; ++i) {
             Vm.Log memory l = logs[i];
             if (l.emitter != address(manager) || l.topics[0] != IPoolManager.Swap.selector) continue;
             (int128 a0, int128 a1, uint160 p, uint128 liq, int24 t, uint24 fee) =
                 abi.decode(l.data, (int128, int128, uint160, uint128, int24, uint24));
+            lastSwapFeeSeen = fee;
             if (l.topics[1] != PoolId.unwrap(poolId)) return F_REVERT;
             if (a0 != e.amount0) return F_AMOUNT0;
             if (a1 != e.amount1) return F_AMOUNT1;
@@ -705,6 +771,7 @@ abstract contract TapeReplay is Test, TapeReader {
         stats.checkpoints++;
         CpRec memory r = CpRec(cp.blockNumber, _cmpGlobals(cp), _cmpTicks(cp), _cmpWords(cp), _cmpPositions(cp));
         cpRecs.push(r);
+        stats.bgPositionLiquidityMismatches += _cmpPositionLiquidity(cp);
         uint256 bad = r.globals + r.ticks + r.words + r.positions;
         if (bad != 0) {
             stats.checkpointMismatches++;
@@ -760,6 +827,15 @@ abstract contract TapeReplay is Test, TapeReader {
                 manager.getPositionInfo(poolId, address(bg), w.tickLower, w.tickUpper, nsSaltBg(w.owner, w.salt));
             if (l != w.liquidity) bad++;
             if (f0 != w.feeGrowthInside0LastX128 || f1 != w.feeGrowthInside1LastX128) bad++;
+        }
+    }
+
+    function _cmpPositionLiquidity(Checkpoint memory cp) internal view returns (uint256 bad) {
+        for (uint256 i; i < cp.positions.length; ++i) {
+            PosRec memory w = cp.positions[i];
+            (uint128 l,,) =
+                manager.getPositionInfo(poolId, address(bg), w.tickLower, w.tickUpper, nsSaltBg(w.owner, w.salt));
+            if (l != w.liquidity) bad++;
         }
     }
 
@@ -822,6 +898,12 @@ abstract contract TapeReplay is Test, TapeReader {
         for (uint8 i; i < 5; ++i) s = string.concat(s, '","mode_', MODE_NAMES[i], '":"', vm.toString(stats.modeCount[i]));
         for (uint8 i = 1; i < 6; ++i) s = string.concat(s, '","failReason_', REASON_NAMES[i], '":"', vm.toString(stats.failReasonCount[i]));
         s = string.concat(s, '","halted":', stats.halted ? "true" : "false", ',"haltIndex":"', vm.toString(stats.haltIndex));
+        if (twin) {
+            s = string.concat(
+                s, '","hook":"', hookName, '","counterfactual":', _counterfactual() ? "true" : "false",
+                ',"orderFlowFixed":true,"feeMin":"', vm.toString(stats.swaps == 0 ? 0 : feeMin), '","feeMax":"', vm.toString(feeMax)
+            );
+        }
         s = string.concat(
             s, '","checkpoints":"', vm.toString(stats.checkpoints), '","checkpointMismatches":"',
             vm.toString(stats.checkpointMismatches), '","settleViolations":"', vm.toString(stats.settleViolations),

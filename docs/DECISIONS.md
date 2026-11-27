@@ -211,3 +211,35 @@ Format (from docs/IMPLEMENTATION_PLAN.md): `## ADR-NNN Title — Date — Status
 - **Decision:** Anything hashed or compared for reproducibility (raw hashes, calibration results, raw exports, future tearsheets) excludes wall-clock runtime, run timestamps and machine-specific paths. Runtime goes to a separate, non-hashed, gitignored file (`*-runtime.json`). Documents name the tape by its directory name (`_tapeName()`), never the full `JANUS_TAPE_DIR` path. Block timestamps from the tape are historical data, not run time, and may be hashed.
 - **Evidence:** `test/Calibrate.t.sol` builds `calibration.json` separately from each of two runs and asserts byte equality (`[PASS] test_calibrate_hookless_exact()`); two separate invocations wrote byte-identical files (sha256 `b23ca94f…0f17`); `calibration-runtime.json` is ignored (`reports/**/*-runtime.json`). Raw hash unchanged: `0x2191f069…a311`.
 - **Consequences:** Raw exports (P6-T1) follow the same rule.
+
+## ADR-012 CuratedRangeHook parameters, band and run labels (P4-T2)
+- **Date:** 2026-11-27
+- **Status:** Accepted
+- **Context:** HOOK_SPEC + the user's P4-T2 instructions for the ADR-005 pool (HYPE/UNI, historical fee 2500, tickSpacing 25). Measured on the tape (7,478 swaps): per-swap |Δtick| median 0, p90 5, p99 14, max 238; EWMA(α=10%) p90 5.0, p99 13.5.
+- **Decision:**
+  - `baseFee 2500` (historical), `minFee 500`, `maxFee 10000`.
+  - `alphaBps = 1000` (α = 10%): a ~10-swap memory that reacts within a burst of trades but is not moved much by one outlier.
+  - `k = 200` pips per tick of EWMA: the p90 EWMA (5 ticks) adds 1,000 pips (fee 3,500) and the p99 (13.5) about 2,700 (fee ~5,200); the 10,000 cap binds above ~37.5 ticks.
+  - Because `fee = base + k·EWMA ≥ base`, `minFee` (500) can never bind with `base = 2500` on this pool; it is kept as specified and tested with `base < min` in `test_I08_clampsAtMaxAndMin`.
+  - Band: `setBand(lower, upper)` is curator-only. The harness (the curator) sets it once at `benchFrom` to the current tick ± 20 × tickSpacing (± 500 ticks). `RebalanceSuggested` is emitted in afterSwap when the tick leaves it.
+  - Allowlist: "grandfathered" only — background and strategy routers are allowlisted at construction (routers deployed first, ADR-003 #22). The curated-only counterfactual is not implemented.
+  - The hook's only external reads are PoolManager slot0 via `StateLibrary`/`extsload`; no hookData, no return deltas.
+  - **Divergent TWIN mode:** a non-baseline hook diverges from history by design. TWIN runs never halt; they count per-swap outcomes, reverts by selector (all event kinds and strategy actions) and the fee range actually charged.
+  - **Run labels:** every run whose hook is not the baseline FixedFeeHook, or that has deployed strategy liquidity, is `counterfactual: true`. Every TWIN run carries `orderFlowFixed: true` (traders replay historical sizes regardless of the hook's fee, which overstates fee-raising hooks). Both appear in raw-export headers and TWIN summaries, and must appear in the tearsheet and README.
+  - Each new world deploys the hook in a fresh address namespace (`0x4444 + worldNonce`), so consecutive runs never inherit hook storage (EWMA, band).
+- **Evidence:** `test/unit/CuratedRangeHook.t.sol` (7 passed: I-08 fuzz 256 runs, clamps, EWMA update, NotAllowed wrapped in HookCallFailed, band exit, curator/manager access).
+- **Consequences:** CuratedRangeHook results are counterfactual; fee-raising effects are overstated by `orderFlowFixed`.
+
+## ADR-013 Strategy runner: entry, budget, configuration
+- **Date:** 2026-11-27
+- **Status:** Accepted
+- **Decision:**
+  - `benchFrom` default: the block of the tape event at index ⌊total/2⌋ (ADR-003 #25). For the ADR-005 tape: event 3,749 → block **64,167,113**.
+  - Budget rule: at `benchFrom` the runner deposits exactly the token amounts (rounded up, `SqrtPriceMath.getAmount{0,1}Delta`) that buy `budgetBps` (default **1,000 = 10%**) of the pool's active liquidity on the strategy's initial range at the current price; configurable via `budgetBps`. For the ADR-005 tape: active liquidity 1.461e23 → strategy liquidity **1.4607e22**; budget0 = **54.366019553603942294 HYPE** (54366019553603942294 wei), budget1 = **666.363455880310591754 UNI** (666363455880310591754 wei).
+  - Redeploy: remove the old position (principal + fees to idle), then add `L = LiquidityAmounts.getLiquidityForAmounts(price, range, idle0, idle1)` shaved by `L/1e9 + 1` so the rounded-up deposit never exceeds idle (V-02, enforced with `BudgetViolation`). Leftovers stay idle; no inventory swaps.
+  - Strategy salts `keccak256("JANUS.ST.v1", strategy, positionId)` on the separate strategy router, allowlisted in both hooks.
+  - Ledger actors BACKGROUND, STRATEGY, HOOK; gas by `gasleft()` brackets; rejected actions increment `lastActionRejected`.
+  - Strategy config for this pool: width `w = 250` (10 × tickSpacing) for both strategies, range `[m − 250, m + 275)` around the aligned tick `m`; BandRebalance `margin = 150`, `cooldown = 300` blocks. With `margin = 50` BandRebalance never rebalanced on this tape (see below).
+  - BandRebalance also redeploys when it holds no position (e.g. after a rejected action); otherwise as STRATEGY_SPEC.
+- **Finding (counterfactual dynamics):** at block 64,238,616 the dominant background LP withdrew 1.461e23 liquidity (~91% of the pool). From then on the 10%-sized strategy position is ~97% of active liquidity; history's fixed order sizes, which swung the thin historical pool up to tick 26,399, barely move the twin's price (it stays near 25,800). This is the `orderFlowFixed` limitation at its most visible: real arbitrageurs would have traded far more against a deep LP. Results after that block are not representative of market behaviour.
+- **Evidence:** `test/Strategy.t.sol` (regression + V-04, V-02/V-03, I-09), `test/unit/Strategies.t.sol` (U-08).
