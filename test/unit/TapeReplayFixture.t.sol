@@ -17,6 +17,7 @@ contract TapeReplayFixtureTest is TapeReplay {
 
     function setUp() public {
         _setUpWorld("tapes/fixture");
+        naive = true; // synthetic amounts: mechanics only (the classifier would halt at the first swap)
     }
 
     /// I-01: mocks at the original token addresses; PoolId and initial tick match the tape.

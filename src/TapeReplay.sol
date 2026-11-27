@@ -44,6 +44,36 @@ abstract contract TapeReplay is Test, TapeReader {
     uint8 internal constant F_NO_INPUT = 9; // both amounts zero, or no negative (input) side: naive replay cannot express it
     uint8 internal constant N_CODES = 10;
 
+    // Classifier modes (docs/CALIBRATION_SPEC.md, ADR-003 #19: no AMBIGUOUS_IN_OUT)
+    uint8 internal constant M_FAIL = 0;
+    uint8 internal constant M_EXACT_IN = 1;
+    uint8 internal constant M_EXACT_OUT = 2;
+    uint8 internal constant M_LIMIT = 3;
+    uint8 internal constant M_ZERO_MOVE = 4;
+
+    // FAIL reasons
+    uint8 internal constant R_NONE = 0;
+    uint8 internal constant R_FEE_STATE = 1; // ADR-003 #18
+    uint8 internal constant R_NO_MOVE_ZERO = 2;
+    uint8 internal constant R_NO_MATCH = 3; // no trial reproduced every field
+    uint8 internal constant R_COMMIT = 4; // committed call's Swap log differs from the winning trial
+    uint8 internal constant R_BOUNDARY = 5; // recorded price at/beyond the non-binding limit
+
+    /// @notice One simulated attempt at reproducing a Swap event.
+    struct Trial {
+        bool ran;
+        bool reverted;
+        bytes4 revertSel;
+        int256 amountSpecified;
+        uint160 limit;
+        int128 a0;
+        int128 a1;
+        uint160 sqrtP;
+        int24 tick;
+        uint128 liq;
+        uint8 firstDiff; // MATCH or F_* code (comparator order)
+    }
+
     struct Stats {
         uint256 events;
         uint256 swaps;
@@ -63,6 +93,27 @@ abstract contract TapeReplay is Test, TapeReader {
         uint256 checkpointFieldMismatches;
         uint256 settleViolations; // V-01
         bytes32 rawHash;
+        // classifier (Phase 3)
+        uint256[5] modeCount; // indexed by M_*
+        uint256[6] failReasonCount; // indexed by R_*
+        bool halted;
+        uint256 haltIndex;
+    }
+
+    /// @notice A FAIL kept in memory-independent form for calibration.json.
+    struct FailRec {
+        uint256 index;
+        uint64 blockNumber;
+        uint8 reason;
+        uint8 firstDiff;
+    }
+
+    struct CpRec {
+        uint64 blockNumber;
+        uint256 globals;
+        uint256 ticks;
+        uint256 words;
+        uint256 positions;
     }
 
     bytes32 internal constant BG_NAMESPACE = bytes32("JANUS.BG.v1");
@@ -83,7 +134,15 @@ abstract contract TapeReplay is Test, TapeReader {
     TapeEvent internal lastEvent;
     string internal failsPath;
     uint256 internal failLinesWritten;
-    uint256 internal constant MAX_FAIL_LINES = 5_000;
+    uint256 internal constant MAX_FAIL_LINES = 5_000; // per-swap DETAIL lines only; summaries are never capped
+    bool internal naive; // Phase 2 naive exact-input mode (NaiveReplayTest); default: classifier
+    string internal outDir; // reports/calibration/<tape>
+    string internal swapsPath; // classifier: one line per swap (index, mode, amountSpecified, sqrtPriceLimitX96)
+    string internal cpPath; // every checkpoint record, always written
+    FailRec[] internal failRecs;
+    CpRec[] internal cpRecs;
+    Trial[4] internal lastFailTrials; // EXACT_IN, EXACT_OUT, LIMIT, ZERO_MOVE trials of the last FAIL
+    uint8[] internal swapModes; // per swap, in order
 
     // ------------------------------------------------------------------ setup
 
@@ -130,6 +189,9 @@ abstract contract TapeReplay is Test, TapeReader {
     function _resetWorld() internal {
         delete stats;
         delete lastEvent;
+        delete failRecs;
+        delete cpRecs;
+        delete swapModes;
         cpNext = 0;
         curBlock = 0;
         failLinesWritten = 0;
@@ -155,7 +217,7 @@ abstract contract TapeReplay is Test, TapeReader {
         require(m == Mode.CALIBRATE, "TWIN mode is Phase 4");
         mode = m;
         _openFails();
-        for (uint256 i; i < chunkCount; ++i) this.replayChunk(i);
+        for (uint256 i; i < chunkCount && !stats.halted; ++i) this.replayChunk(i);
         _finish();
         return stats;
     }
@@ -164,20 +226,21 @@ abstract contract TapeReplay is Test, TapeReader {
     function replayChunk(uint256 i) external {
         require(msg.sender == address(this), "self only");
         TapeEvent[] memory evs = _eventsChunk(i);
-        for (uint256 j; j < evs.length; ++j) _step(evs[j], i * chunkSize + j);
+        for (uint256 j; j < evs.length && !stats.halted; ++j) _step(evs[j], i * chunkSize + j);
     }
 
     /// @notice Replay events held in memory (tests).
     function _replayEvents(TapeEvent[] memory evs) internal returns (Stats memory) {
         mode = Mode.CALIBRATE;
         _openFails();
-        for (uint256 j; j < evs.length; ++j) _step(evs[j], j);
+        for (uint256 j; j < evs.length && !stats.halted; ++j) _step(evs[j], j);
         _finish();
         return stats;
     }
 
     function _finish() internal {
-        _checkpointsUpTo(type(uint64).max);
+        // after a halt the state is not the historical one: later checkpoints are not compared
+        if (!stats.halted) _checkpointsUpTo(type(uint64).max);
         if (bytes(failsPath).length != 0) vm.writeLine(failsPath, _summaryJson());
     }
 
@@ -193,18 +256,23 @@ abstract contract TapeReplay is Test, TapeReader {
         uint8 code = MATCH;
         if (e.kind == TapeKind.INIT) code = _init(e);
         else if (e.kind == TapeKind.MODIFY) code = _modify(e, index);
-        else if (e.kind == TapeKind.SWAP) code = _swapNaive(e, index);
+        else if (e.kind == TapeKind.SWAP) code = naive ? _swapNaive(e, index) : _swapClassify(e, index);
         else if (e.kind == TapeKind.DONATE) code = _donate(e, index);
         else code = _pfee(e, index);
         if (manager.getNonzeroDeltaCount() != 0) stats.settleViolations++;
         stats.events++;
-        stats.rawHash = keccak256(abi.encode(stats.rawHash, index, e.kind, code, _slot0Word()));
+        stats.rawHash = keccak256(abi.encode(stats.rawHash, index, e.kind, code, _slot0Word(), _feeGrowthWord()));
         lastEvent = e;
     }
 
     function _slot0Word() internal view returns (bytes32) {
         (uint160 p, int24 t,,) = manager.getSlot0(poolId);
         return keccak256(abi.encode(p, t, manager.getLiquidity(poolId)));
+    }
+
+    function _feeGrowthWord() internal view returns (bytes32) {
+        (uint256 g0, uint256 g1) = manager.getFeeGrowthGlobals(poolId);
+        return keccak256(abi.encode(g0, g1));
     }
 
     // ------------------------------------------------------------------ per-event handlers
@@ -292,6 +360,188 @@ abstract contract TapeReplay is Test, TapeReader {
         if (code != MATCH) _noteFail(index, e, "SWAP", code, "");
     }
 
+    // ------------------------------------------------------------------ Phase 3 classifier
+
+    /// @notice Simulate one swap (reverting call) and capture its result.
+    function _trial(bool zeroForOne, int256 amountSpecified, uint160 limit, TapeEvent memory e)
+        internal
+        returns (Trial memory r)
+    {
+        r.ran = true;
+        r.amountSpecified = amountSpecified;
+        r.limit = limit;
+        ReplayRouter.Call memory c = _call(ReplayRouter.Op.SWAP);
+        c.sp = IPoolManager.SwapParams(zeroForOne, amountSpecified, limit);
+        try bg.simulate(c) {
+            revert("simulate returned"); // unreachable: simulate always reverts
+        } catch (bytes memory err) {
+            if (err.length >= 4 && bytes4(err) == ReplayRouter.SimResult.selector) {
+                (r.a0, r.a1, r.sqrtP, r.tick, r.liq,,) =
+                    abi.decode(_stripSelector(err), (int128, int128, uint160, int24, uint128, uint24, uint24));
+                r.firstDiff = _firstDiff(r, e);
+            } else {
+                r.reverted = true;
+                r.revertSel = err.length >= 4 ? bytes4(err) : bytes4(0);
+                r.firstDiff = F_REVERT;
+            }
+        }
+    }
+
+    function _firstDiff(Trial memory r, TapeEvent memory e) internal pure returns (uint8) {
+        if (r.a0 != e.amount0) return F_AMOUNT0;
+        if (r.a1 != e.amount1) return F_AMOUNT1;
+        if (r.sqrtP != e.sqrtPriceX96) return F_SQRTP;
+        if (r.liq != e.liquidity) return F_LIQUIDITY;
+        if (r.tick != e.tick) return F_TICK;
+        return MATCH;
+    }
+
+    function _stripSelector(bytes memory err) internal pure returns (bytes memory out) {
+        out = new bytes(err.length - 4);
+        for (uint256 i; i < out.length; ++i) out[i] = err[i + 4];
+    }
+
+    /// @notice Combined swap fee the PoolManager would charge (Pool.sol:286-307, ProtocolFeeLibrary.sol:17-46).
+    function _expectedSwapFee(bool zeroForOne) internal view returns (uint24) {
+        (,, uint24 pf, uint24 lp) = manager.getSlot0(poolId);
+        uint256 dir = zeroForOne ? pf & 0xfff : pf >> 12;
+        if (dir == 0) return lp;
+        return uint24(dir + lp - (dir * lp) / 1_000_000);
+    }
+
+    /// @notice CALIBRATION_SPEC classifier with ADR-003 #18/#19. Returns MATCH or a F_* code.
+    function _swapClassify(TapeEvent memory e, uint256 index) internal returns (uint8) {
+        stats.swaps++;
+        (uint160 p0,,,) = manager.getSlot0(poolId);
+        bool zeroAmounts = e.amount0 == 0 && e.amount1 == 0;
+        if (zeroAmounts && e.sqrtPriceX96 == p0) return _failSwap(e, index, R_NO_MOVE_ZERO, F_NO_INPUT);
+        bool zf = zeroAmounts ? e.sqrtPriceX96 < p0 : (e.amount0 < 0 || e.amount1 > 0);
+        if (_expectedSwapFee(zf) != e.fee) return _failSwap(e, index, R_FEE_STATE, F_FEE);
+        uint160 lInf = zf ? TickMath.MIN_SQRT_PRICE + 1 : TickMath.MAX_SQRT_PRICE - 1;
+        Trial[4] memory tr;
+        uint8 cls = M_FAIL;
+        if (zeroAmounts) {
+            // ZERO_MOVE: amountSpecified = -1, limit = recorded price; zero amounts and the same end state
+            tr[3] = _trial(zf, -1, e.sqrtPriceX96, e);
+            if (tr[3].firstDiff == MATCH) cls = M_ZERO_MOVE;
+        } else {
+            int256 amtIn = zf ? int256(e.amount0) : int256(e.amount1); // <= 0
+            int256 amtOut = zf ? int256(e.amount1) : int256(e.amount0); // >= 0
+            if (amtIn < 0) {
+                tr[0] = _trial(zf, amtIn, lInf, e);
+                if (tr[0].firstDiff == MATCH) cls = M_EXACT_IN;
+            }
+            if (cls == M_FAIL && amtOut > 0) {
+                tr[1] = _trial(zf, amtOut, lInf, e);
+                if (tr[1].firstDiff == MATCH) cls = M_EXACT_OUT;
+            }
+            if (cls == M_FAIL) {
+                bool between = zf ? (lInf < e.sqrtPriceX96 && e.sqrtPriceX96 < p0) : (p0 < e.sqrtPriceX96 && e.sqrtPriceX96 < lInf);
+                if (between) {
+                    // an amount that should not be exhausted; price pinned by the limit; amounts must still match
+                    tr[2] = _trial(zf, 2 * amtIn - 1, e.sqrtPriceX96, e);
+                    bool notExhausted = (zf ? int256(tr[2].a0) : int256(tr[2].a1)) != 2 * amtIn - 1;
+                    if (tr[2].firstDiff == MATCH && tr[2].sqrtP == e.sqrtPriceX96 && notExhausted) cls = M_LIMIT;
+                } else if (e.sqrtPriceX96 <= TickMath.MIN_SQRT_PRICE + 1 || e.sqrtPriceX96 >= TickMath.MAX_SQRT_PRICE - 1) {
+                    for (uint256 k; k < 4; ++k) lastFailTrials[k] = tr[k];
+                    return _failSwap(e, index, R_BOUNDARY, tr[0].ran ? tr[0].firstDiff : F_SQRTP);
+                }
+            }
+        }
+        if (cls == M_FAIL) {
+            for (uint256 k; k < 4; ++k) lastFailTrials[k] = tr[k];
+            uint8 fd = tr[0].ran ? tr[0].firstDiff : tr[1].ran ? tr[1].firstDiff : tr[2].ran ? tr[2].firstDiff : tr[3].firstDiff;
+            _dumpFail(e, index, p0, tr);
+            return _failSwap(e, index, R_NO_MATCH, fd);
+        }
+        Trial memory win = tr[cls == M_EXACT_IN ? 0 : cls == M_EXACT_OUT ? 1 : cls == M_LIMIT ? 2 : 3];
+        // commit step: the winning call through exec, Swap log compared with the canonical comparator
+        ReplayRouter.Call memory c = _call(ReplayRouter.Op.SWAP);
+        c.sp = IPoolManager.SwapParams(zf, win.amountSpecified, win.limit);
+        vm.recordLogs();
+        bg.exec(c);
+        uint8 code = _compareSwapLog(e);
+        if (code != MATCH) return _failSwap(e, index, R_COMMIT, code);
+        stats.modeCount[cls]++;
+        stats.swapMatch++;
+        swapModes.push(cls);
+        if (bytes(swapsPath).length != 0) {
+            vm.writeLine(
+                swapsPath,
+                string.concat(
+                    '{"index":"', vm.toString(index), '","cls":"', MODE_NAMES[cls], '","amountSpecified":"',
+                    vm.toString(win.amountSpecified), '","sqrtPriceLimitX96":"', vm.toString(win.limit), '","zeroForOne":',
+                    zf ? "true" : "false", "}"
+                )
+            );
+        }
+        return MATCH;
+    }
+
+    string[5] internal MODE_NAMES = ["FAIL", "EXACT_IN", "EXACT_OUT", "LIMIT", "ZERO_MOVE"];
+    string[6] internal REASON_NAMES = ["NONE", "FEE_STATE", "NO_MOVE_ZERO", "NO_MATCH", "COMMIT", "BOUNDARY"];
+
+    /// @notice Record a classifier FAIL and halt the replay (CALIBRATION_SPEC step 5).
+    function _failSwap(TapeEvent memory e, uint256 index, uint8 reason, uint8 firstDiff) internal returns (uint8) {
+        stats.modeCount[M_FAIL]++;
+        stats.failReasonCount[reason]++;
+        stats.swapByCode[firstDiff]++;
+        stats.fail++;
+        if (stats.firstFailIndex == 0) stats.firstFailIndex = index + 1;
+        failRecs.push(FailRec(index, e.blockNumber, reason, firstDiff));
+        swapModes.push(M_FAIL);
+        stats.halted = true;
+        stats.haltIndex = index;
+        if (bytes(failsPath).length != 0) {
+            vm.writeLine(
+                failsPath,
+                string.concat(
+                    '{"type":"SWAP_FAIL","index":"', vm.toString(index), '","block":"', vm.toString(e.blockNumber),
+                    '","reason":"', REASON_NAMES[reason], '","firstDiff":"', CODE_NAMES[firstDiff], '"}'
+                )
+            );
+        }
+        return firstDiff;
+    }
+
+    function _trialJson(string memory name, Trial memory r) internal view returns (string memory) {
+        if (!r.ran) return string.concat('{"mode":"', name, '","ran":false}');
+        return string.concat(
+            '{"mode":"', name, '","amountSpecified":"', vm.toString(r.amountSpecified), '","limit":"', vm.toString(r.limit),
+            '","reverted":', r.reverted ? "true" : "false", ',"revertSelector":"', vm.toString(r.revertSel),
+            string.concat(
+                '","a0":"', vm.toString(r.a0), '","a1":"', vm.toString(r.a1), '","sqrtP":"', vm.toString(r.sqrtP),
+                '","liq":"', vm.toString(r.liq), '","tick":"', vm.toString(r.tick), '","firstDiff":"', CODE_NAMES[r.firstDiff], '"}'
+            )
+        );
+    }
+
+    /// @notice FAIL dump: pre-swap state, the recorded event and every trial with its first differing field.
+    function _dumpFail(TapeEvent memory e, uint256 index, uint160 p0, Trial[4] memory tr) internal {
+        if (bytes(failsPath).length == 0) return;
+        string memory s = string.concat(
+            '{"type":"SWAP_FAIL_DUMP","index":"', vm.toString(index), '","block":"', vm.toString(e.blockNumber),
+            '","tx":"', vm.toString(e.txIndex), '","logIndex":"', vm.toString(e.logIndex), '","pre":'
+        );
+        s = string.concat(s, _preJson(p0), ',"recorded":', _recJson(e), ',"trials":[');
+        s = string.concat(s, _trialJson("EXACT_IN", tr[0]), ",", _trialJson("EXACT_OUT", tr[1]), ",");
+        s = string.concat(s, _trialJson("LIMIT", tr[2]), ",", _trialJson("ZERO_MOVE", tr[3]), "]}");
+        vm.writeLine(failsPath, s);
+    }
+
+    function _preJson(uint160 p0) internal view returns (string memory s) {
+        (, int24 t0, uint24 pf, uint24 lp) = manager.getSlot0(poolId);
+        s = string.concat('{"sqrtP":"', vm.toString(p0), '","tick":"', vm.toString(t0), '","liquidity":"');
+        s = string.concat(s, vm.toString(manager.getLiquidity(poolId)), '","protocolFee":"', vm.toString(pf), '","lpFee":"', vm.toString(lp));
+        (uint256 g0, uint256 g1) = manager.getFeeGrowthGlobals(poolId);
+        s = string.concat(s, '","fg0":"', vm.toString(g0), '","fg1":"', vm.toString(g1), '"}');
+    }
+
+    function _recJson(TapeEvent memory e) internal pure returns (string memory s) {
+        s = string.concat('{"a0":"', vm.toString(e.amount0), '","a1":"', vm.toString(e.amount1), '","sqrtP":"', vm.toString(e.sqrtPriceX96));
+        s = string.concat(s, '","liq":"', vm.toString(e.liquidity), '","tick":"', vm.toString(e.tick), '","fee":"', vm.toString(e.fee), '"}');
+    }
+
     function _countSwap(uint8 code) internal {
         stats.swapByCode[code]++;
         if (code == MATCH) stats.swapMatch++;
@@ -332,22 +582,27 @@ abstract contract TapeReplay is Test, TapeReader {
 
     function _compareCheckpoint(Checkpoint memory cp) internal {
         stats.checkpoints++;
-        uint256 bad = _cmpGlobals(cp) + _cmpTicks(cp) + _cmpWords(cp) + _cmpPositions(cp);
-        if (bad == 0) return;
-        stats.checkpointMismatches++;
-        stats.checkpointFieldMismatches += bad;
-        if (bytes(failsPath).length != 0 && failLinesWritten < MAX_FAIL_LINES) {
-            failLinesWritten++;
-            (uint160 p,,,) = manager.getSlot0(poolId);
-            vm.writeLine(
-                failsPath,
-                string.concat(
-                    '{"type":"CHECKPOINT","block":"', vm.toString(cp.blockNumber), '","mismatchedFields":"', vm.toString(bad),
-                    '","localSqrtP":"', vm.toString(p), '","wantSqrtP":"', vm.toString(cp.sqrtPriceX96),
-                    '","localLiq":"', vm.toString(manager.getLiquidity(poolId)), '","wantLiq":"', vm.toString(cp.liquidity), '"}'
-                )
-            );
+        CpRec memory r = CpRec(cp.blockNumber, _cmpGlobals(cp), _cmpTicks(cp), _cmpWords(cp), _cmpPositions(cp));
+        cpRecs.push(r);
+        uint256 bad = r.globals + r.ticks + r.words + r.positions;
+        if (bad != 0) {
+            stats.checkpointMismatches++;
+            stats.checkpointFieldMismatches += bad;
         }
+        if (bytes(cpPath).length != 0) vm.writeLine(cpPath, _cpJson(cp, r, bad)); // every record, never capped
+    }
+
+    function _cpJson(Checkpoint memory cp, CpRec memory r, uint256 bad) internal view returns (string memory s) {
+        s = string.concat(
+            '{"block":"', vm.toString(cp.blockNumber), '","match":', bad == 0 ? "true" : "false", ',"globals":"',
+            vm.toString(r.globals), '","ticks":"', vm.toString(r.ticks), '","words":"', vm.toString(r.words)
+        );
+        (uint160 p,,,) = manager.getSlot0(poolId);
+        s = string.concat(s, '","positions":"', vm.toString(r.positions), '","localSqrtP":"', vm.toString(p), '","wantSqrtP":"');
+        s = string.concat(
+            s, vm.toString(cp.sqrtPriceX96), '","localLiq":"', vm.toString(manager.getLiquidity(poolId)), '","wantLiq":"',
+            vm.toString(cp.liquidity), '"}'
+        );
     }
 
     function _cmpGlobals(Checkpoint memory cp) internal view returns (uint256 bad) {
@@ -389,12 +644,23 @@ abstract contract TapeReplay is Test, TapeReader {
 
     // ------------------------------------------------------------------ reporting
 
+    function _tapeName() internal view returns (string memory) {
+        string[] memory parts = vm.split(tapeDir, "/");
+        return parts[parts.length - 1];
+    }
+
+    /// @notice reports/calibration/<tape>/{swaps.jsonl, fails.jsonl, checkpoints.jsonl}; naive runs use a "naive-" prefix.
     function _openFails() internal {
         if (bytes(tapeDir).length == 0) return;
-        vm.createDir("reports/calibration", true);
-        // one report per tape directory, so runs on different tapes never overwrite each other
-        failsPath = string.concat("reports/calibration/naive-", vm.replace(tapeDir, "/", "_"), ".jsonl");
+        outDir = string.concat("reports/calibration/", _tapeName());
+        vm.createDir(outDir, true);
+        string memory pre = naive ? "naive-" : "";
+        failsPath = string.concat(outDir, "/", pre, "fails.jsonl");
+        cpPath = string.concat(outDir, "/", pre, "checkpoints.jsonl");
+        swapsPath = naive ? "" : string.concat(outDir, "/swaps.jsonl");
         if (vm.exists(failsPath)) vm.removeFile(failsPath);
+        if (vm.exists(cpPath)) vm.removeFile(cpPath);
+        if (bytes(swapsPath).length != 0 && vm.exists(swapsPath)) vm.removeFile(swapsPath);
     }
 
     string[10] internal CODE_NAMES =
@@ -415,7 +681,7 @@ abstract contract TapeReplay is Test, TapeReader {
 
     function _summaryJson() internal view returns (string memory s) {
         s = string.concat(
-            '{"type":"SUMMARY","events":"', vm.toString(stats.events), '","swaps":"', vm.toString(stats.swaps),
+            '{"type":"SUMMARY","mode":"', naive ? "naive" : "classifier", '","events":"', vm.toString(stats.events), '","swaps":"', vm.toString(stats.swaps),
             '","swapMatch":"', vm.toString(stats.swapMatch), '","swapFail":"', vm.toString(stats.fail),
             '","firstFailEventIndex":"', vm.toString(stats.firstFailIndex == 0 ? 0 : stats.firstFailIndex - 1)
         );
@@ -427,6 +693,9 @@ abstract contract TapeReplay is Test, TapeReader {
             '","donate":"', vm.toString(stats.donate), '","donateFail":"', vm.toString(stats.donateFail),
             '","pfee":"', vm.toString(stats.pfee), '","pfeeFail":"', vm.toString(stats.pfeeFail)
         );
+        for (uint8 i; i < 5; ++i) s = string.concat(s, '","mode_', MODE_NAMES[i], '":"', vm.toString(stats.modeCount[i]));
+        for (uint8 i = 1; i < 6; ++i) s = string.concat(s, '","failReason_', REASON_NAMES[i], '":"', vm.toString(stats.failReasonCount[i]));
+        s = string.concat(s, '","halted":', stats.halted ? "true" : "false", ',"haltIndex":"', vm.toString(stats.haltIndex));
         s = string.concat(
             s, '","checkpoints":"', vm.toString(stats.checkpoints), '","checkpointMismatches":"',
             vm.toString(stats.checkpointMismatches), '","settleViolations":"', vm.toString(stats.settleViolations),

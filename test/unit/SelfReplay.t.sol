@@ -93,6 +93,38 @@ contract SelfReplayTest is TapeReplay {
         _collect();
     }
 
+    function _swapOut(bool zf1, int256 amtOut) internal {
+        ReplayRouter.Call memory c;
+        c.op = ReplayRouter.Op.SWAP;
+        c.key = rkey;
+        c.sp = IPoolManager.SwapParams(zf1, amtOut, zf1 ? TickMath.MIN_SQRT_PRICE + 1 : TickMath.MAX_SQRT_PRICE - 1);
+        vm.recordLogs();
+        sw.exec(c);
+        _collect();
+    }
+
+    /// limit-terminated: an amount that is not exhausted, stopped by the price limit
+    function _swapLimit(bool zf1, uint160 limit) internal {
+        ReplayRouter.Call memory c;
+        c.op = ReplayRouter.Op.SWAP;
+        c.key = rkey;
+        c.sp = IPoolManager.SwapParams(zf1, -1e30, limit);
+        vm.recordLogs();
+        sw.exec(c);
+        _collect();
+    }
+
+    /// moves the price through a zero-liquidity region with zero amounts
+    function _swapZero(bool zf1, uint160 limit) internal {
+        ReplayRouter.Call memory c;
+        c.op = ReplayRouter.Op.SWAP;
+        c.key = rkey;
+        c.sp = IPoolManager.SwapParams(zf1, -1, limit);
+        vm.recordLogs();
+        sw.exec(c);
+        _collect();
+    }
+
     function _donateRef(uint256 a, uint256 b) internal {
         ReplayRouter.Call memory c;
         c.op = ReplayRouter.Op.DONATE;
@@ -224,6 +256,7 @@ contract SelfReplayTest is TapeReplay {
         assertEq(s.events, tape.length);
         assertEq(s.swaps, 7);
         assertEq(s.swapMatch, s.swaps, "every exact-input swap matches");
+        assertEq(s.modeCount[M_EXACT_IN], 7, "all classified EXACT_IN");
         assertEq(s.modifyFail + s.donateFail + s.pfeeFail + s.initFail, 0);
         assertEq(s.settleViolations, 0, "V-01");
         assertEq(s.checkpoints, 1);
@@ -245,8 +278,8 @@ contract SelfReplayTest is TapeReplay {
     }
 
     /// A tape whose swap disagrees with the pool state is reported by its first differing field.
-    /// (Perturbing a swap's input instead makes the naive replay diverge and cascade — expected in Phase 2.)
-    function test_naive_reportsFirstDifferingField() public {
+    /// (The classifier halts at the FAIL and dumps every trial.)
+    function test_classifier_perturbedEvent_firstDiff() public {
         _buildReference();
         // the last event is a zeroForOne exact-input swap; perturb its OUTPUT so the replayed input is unchanged
         TapeEvent storage last = tape[tape.length - 1];
@@ -256,6 +289,87 @@ contract SelfReplayTest is TapeReplay {
         _setUpWorldWith(_meta());
         Stats memory s = _replayEvents(tape);
         assertEq(s.fail, 1);
-        assertEq(s.swapByCode[F_AMOUNT1], 1, "first differing field is amount1");
+        assertTrue(s.halted, "FAIL halts the replay");
+        assertEq(s.failReasonCount[R_NO_MATCH], 1);
+        assertEq(failRecs[0].firstDiff, F_AMOUNT1, "first differing field is amount1");
+        assertEq(lastFailTrials[0].firstDiff, F_AMOUNT1, "EXACT_IN trial differs first in amount1");
+        assertTrue(lastFailTrials[2].ran, "LIMIT was tried");
+        assertTrue(lastFailTrials[2].firstDiff != MATCH, "LIMIT cannot hide the amount mismatch");
+    }
+
+    // ---------------------------------------------------------------- Phase 3 classifier tests
+
+    function _buildModes() internal {
+        _block();
+        vm.recordLogs();
+        ref.initialize(rkey, TickMath.getSqrtPriceAtTick(69_720));
+        _collect();
+        _lp(0, 69_000, 70_440, 1e12, bytes32(uint256(1)));
+        _lp(1, 69_600, 69_840, 3e11, bytes32(uint256(2)));
+        _block();
+        _swapIn(true, 3e5); // EXACT_IN
+        _swapOut(false, 2e5); // EXACT_OUT (token0 out)
+        _swapLimit(true, TickMath.getSqrtPriceAtTick(69_500) + 777); // LIMIT, crosses 69_600
+        _block();
+        _swapLimit(true, TickMath.getSqrtPriceAtTick(68_900)); // LIMIT, leaves the range into zero liquidity
+        _swapZero(true, TickMath.getSqrtPriceAtTick(68_800)); // ZERO_MOVE
+        _swapIn(false, 5e9); // EXACT_IN, back through the empty region into range
+        _block();
+        _swapOut(true, 1e8); // EXACT_OUT (token1 out)
+    }
+
+    /// Synthetic swaps in every mode are classified correctly and the end state matches exactly.
+    function test_classifier_allModes() public {
+        _buildModes();
+        Checkpoint memory cp = _referenceCheckpoint();
+        cps.push(abi.encode(cp));
+        cpBlocks.push(cp.blockNumber);
+        // the zero-move swap really has zero amounts and a moved price
+        TapeEvent memory z = tape[tape.length - 3];
+        assertEq(z.kind, TapeKind.SWAP);
+        assertEq(z.amount0, 0);
+        assertEq(z.amount1, 0);
+        _setUpWorldWith(_meta());
+        Stats memory s = _replayEvents(tape);
+        assertEq(s.fail, 0, "no FAIL");
+        assertEq(s.swaps, 7);
+        uint8[7] memory want = [M_EXACT_IN, M_EXACT_OUT, M_LIMIT, M_LIMIT, M_ZERO_MOVE, M_EXACT_IN, M_EXACT_OUT];
+        for (uint256 i; i < 7; ++i) assertEq(swapModes[i], want[i], string.concat("swap ", vm.toString(i)));
+        assertEq(s.checkpointFieldMismatches, 0, "end state incl. fee growth and positions");
+        assertEq(s.settleViolations, 0, "V-01");
+    }
+
+    /// Anti-tautology: with wrong reconstructed liquidity, a limit-terminated swap reaches the recorded price
+    /// (it is pinned by the limit) but must FAIL on amounts instead of passing on price.
+    function test_classifier_limit_notTautological() public {
+        _block();
+        vm.recordLogs();
+        ref.initialize(rkey, TickMath.getSqrtPriceAtTick(69_720));
+        _collect();
+        _lp(0, 69_000, 70_440, 1e12, bytes32(uint256(1)));
+        _block();
+        _swapLimit(true, TickMath.getSqrtPriceAtTick(69_500) + 777);
+        assertEq(tape[2].kind, TapeKind.SWAP);
+        tape[1].liquidityDelta += 1e9; // reconstructed liquidity is 0.1% too high
+        _setUpWorldWith(_meta());
+        Stats memory s = _replayEvents(tape);
+        assertEq(s.modeCount[M_LIMIT], 0, "must not classify LIMIT");
+        assertEq(s.fail, 1);
+        assertEq(s.failReasonCount[R_NO_MATCH], 1);
+        Trial memory lim = lastFailTrials[2];
+        assertTrue(lim.ran, "LIMIT trial ran");
+        assertEq(lim.sqrtP, tape[2].sqrtPriceX96, "the LIMIT trial does reach the recorded price");
+        assertTrue(lim.firstDiff == F_AMOUNT0 || lim.firstDiff == F_AMOUNT1, "and fails on amounts");
+    }
+
+    /// A wrong fee state is FAIL(FEE_STATE) before any simulation (ADR-003 #18).
+    function test_classifier_feeState() public {
+        _buildReference();
+        tape[4].fee = 3001; // first swap
+        _setUpWorldWith(_meta());
+        Stats memory s = _replayEvents(tape);
+        assertEq(s.failReasonCount[R_FEE_STATE], 1);
+        assertEq(failRecs[0].firstDiff, F_FEE);
+        assertEq(failRecs[0].index, 4);
     }
 }
