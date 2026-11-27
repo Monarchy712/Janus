@@ -13,6 +13,8 @@ export interface RawLog {
   transactionIndex: Hex;
   logIndex: Hex;
   removed?: boolean;
+  /** returned by newer nodes; equals the block header timestamp */
+  blockTimestamp?: Hex;
 }
 
 export interface LogFilter {

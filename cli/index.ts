@@ -1,7 +1,10 @@
 #!/usr/bin/env node
 import { Command } from "commander";
 import { pathToFileURL } from "node:url";
+import { discoverPools } from "./commands/pool-discover.js";
 import { probeRpc, validatePool } from "./commands/pool-validate.js";
+import { buildTape } from "./commands/tape-build.js";
+import { verifyTape } from "./commands/tape-verify.js";
 import { loadDotEnv, rpcUrlFromEnv, UsageError } from "./lib/env.js";
 import { writeJson } from "./lib/files.js";
 import { errorMessage, log } from "./lib/log.js";
@@ -79,6 +82,62 @@ export function buildProgram(): Command {
         process.stdout.write(JSON.stringify(r, null, 2) + "\n");
         if (r.archive && !r.archive.ok) return ExitCode.RPC_CAPABILITY;
         return r.pass ? ExitCode.OK : ExitCode.VALIDATION_FAILED;
+      }),
+    );
+
+  pool
+    .command("discover")
+    .description("Find hookless static-fee ERC20/ERC20 pools initialized recently with 2,000-30,000 swaps")
+    .option("--days <n>", "how many days back to scan Initialize events", "30")
+    .option("--exclude <ids>", "comma-separated PoolIds to skip", "")
+    .option("--out <path>", "output file", "reports/discovery.json")
+    .action((o: { days: string; exclude: string; out: string }) =>
+      run(async () => {
+        const days = Number(o.days);
+        if (!Number.isInteger(days) || days <= 0) throw new UsageError("--days must be a positive integer");
+        const exclude = new Set(o.exclude.split(",").filter(Boolean).map((x) => poolArg(x)));
+        const r = await discoverPools(makeRpc(rpcUrlFromEnv()), days, newFetcherState(), exclude);
+        writeJson(o.out, r);
+        process.stdout.write(JSON.stringify({ ...r, all: `${r.all.length} pools (see ${o.out})` }, null, 2) + "\n");
+        return r.ranked.length ? ExitCode.OK : ExitCode.VALIDATION_FAILED;
+      }),
+    );
+
+  const tape = program.command("tape").description("Event tapes");
+  tape
+    .command("build")
+    .description("Build tape.jsonl, tape.bin.NNN and meta.json from Initialize to a finalized block")
+    .option("--chain <name>", "chain", "unichain")
+    .requiredOption("--pool <poolId>", "PoolId (must have passed `pool validate`)")
+    .option("--to <block>", "last block (default: finalized)")
+    .option("--out <dir>", "output dir (default tapes/<poolId>)")
+    .option("--validation <path>", "validation file (default reports/validation/<poolId>.json)")
+    .option("--concurrency <n>", "initial parallel eth_getLogs requests", "4")
+    .action((o: { chain: string; pool: string; to?: string; out?: string; validation?: string; concurrency: string }) =>
+      run(async () => {
+        chainArg(o.chain);
+        const id = poolArg(o.pool);
+        const meta = await buildTape(makeRpc(rpcUrlFromEnv()), id, newFetcherState(), {
+          validationPath: o.validation ?? `reports/validation/${id}.json`,
+          outDir: o.out ?? `tapes/${id}`,
+          cacheDir: ".cache",
+          toBlock: o.to !== undefined ? BigInt(o.to) : undefined,
+          concurrency: Number(o.concurrency),
+        });
+        process.stdout.write(JSON.stringify(meta, null, 2) + "\n");
+        return ExitCode.OK;
+      }),
+    );
+  tape
+    .command("verify")
+    .description("Verify a tape offline (hash, ordering, counts, chunks); --rpc also re-checks block hashes")
+    .requiredOption("--tape <dir>", "tape directory")
+    .option("--rpc", "re-check every block hash against RPC_UNICHAIN", false)
+    .action((o: { tape: string; rpc: boolean }) =>
+      run(async () => {
+        const r = await verifyTape(o.tape, o.rpc ? makeRpc(rpcUrlFromEnv()) : undefined);
+        process.stdout.write(JSON.stringify(r, null, 2) + "\n");
+        return r.ok ? ExitCode.OK : ExitCode.VALIDATION_FAILED;
       }),
     );
 

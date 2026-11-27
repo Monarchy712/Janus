@@ -13,7 +13,7 @@ describe("fetchLogsParallel", () => {
   it("learns the window size, fetches concurrently and returns logs in block order", async () => {
     const st = newFetcherState();
     const r = await fetchLogsParallel(mockChain(logs, { finalized: 2_999n, maxRange: 100n }), filter, 0n, 2_999n, st);
-    expect(st.knownGood).toBeLessThanOrEqual(100n);
+    expect(st.knownGood).toBe(100n); // refined up to the provider cap, not a power-of-two fraction
     expect(r.logs.map((l) => Number(BigInt(l.blockNumber)))).toEqual([...Array(3000).keys()]);
     expect(r.truncated).toBe(false);
     // the range ledger is contiguous

@@ -1,5 +1,5 @@
 import { errorMessage, log } from "./log.js";
-import { fetchLogsAdaptive, type FetcherState } from "./logs.js";
+import { fetchLogsAdaptive, refineWindow, type FetcherState } from "./logs.js";
 import type { Hex, LogFilter, RawLog, Rpc } from "./rpc.js";
 
 export interface WindowCache {
@@ -71,6 +71,7 @@ export async function fetchLogsParallel(
   if (state.knownGood === undefined && opts.windowSize === undefined) {
     // cap 0 stops after the first successful window; it only teaches knownGood
     await fetchLogsAdaptive(rpc, filter, fromBlock, toBlock, state, { cap: 0, sleep });
+    await refineWindow(rpc, filter, fromBlock, toBlock, state);
   }
   const size = opts.windowSize ?? state.knownGood ?? 1_000n;
   const windows: { from: bigint; to: bigint }[] = [];

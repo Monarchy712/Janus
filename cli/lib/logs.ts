@@ -4,6 +4,8 @@ import type { LogFilter, RawLog, Rpc } from "./rpc.js";
 /** Shared state across fetches: the largest range size that has succeeded (ADR-004 #4). */
 export interface FetcherState {
   knownGood?: bigint;
+  /** smallest range size that failed with a range/result-size error */
+  knownBad?: bigint;
   /** sizes of successful requests, for the report */
   successes: number;
   failures: number;
@@ -75,6 +77,7 @@ export async function fetchLogsAdaptive(
       state.successes++;
       retries = 0;
       const size = end - cursor + 1n;
+      if (state.knownBad !== undefined && size >= state.knownBad) state.knownBad = size + 1n;
       if (state.knownGood === undefined || size > state.knownGood) {
         state.knownGood = size;
         log("logs.knownGood", { size });
@@ -90,6 +93,8 @@ export async function fetchLogsAdaptive(
       state.failures++;
       const msg = errorMessage(e);
       if (isRangeError(msg) && window > 1n) {
+        const failed = end - cursor + 1n;
+        if (state.knownBad === undefined || failed < state.knownBad) state.knownBad = failed;
         window = window / 2n;
         log("logs.halve", { from: cursor, window, reason: msg.slice(0, 200) });
         continue;
@@ -103,4 +108,28 @@ export async function fetchLogsAdaptive(
     }
   }
   return { logs: out, truncated: false, coveredTo: toBlock };
+}
+
+/**
+ * Narrow the gap between the largest good and smallest bad range size by binary search
+ * (halving from the full range lands on sizes like 752 when the provider cap is 1,000).
+ */
+export async function refineWindow(rpc: Rpc, filter: LogFilter, fromBlock: bigint, toBlock: bigint, state: FetcherState): Promise<void> {
+  if (state.knownGood === undefined || state.knownBad === undefined) return;
+  let good = state.knownGood;
+  let bad = state.knownBad;
+  while (bad - good > 1n && fromBlock + bad - 1n <= toBlock) {
+    const mid = good + (bad - good) / 2n;
+    state.calls++;
+    try {
+      await rpc.getLogs(filter, fromBlock, fromBlock + mid - 1n);
+      good = mid;
+    } catch (e) {
+      if (!isRangeError(errorMessage(e))) break;
+      bad = mid;
+    }
+  }
+  state.knownGood = good;
+  state.knownBad = bad;
+  log("logs.refined", { knownGood: good, knownBad: bad });
 }
