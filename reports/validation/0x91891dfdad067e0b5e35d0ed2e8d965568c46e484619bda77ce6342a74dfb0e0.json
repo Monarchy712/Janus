@@ -1,0 +1,124 @@
+{
+  "schema": "janus.validation/0.1",
+  "chainId": 130,
+  "poolManager": "0x1f98400000000000000000000000000000000004",
+  "stateView": "0x86e8631a016f9068c3f085faf484ee3f5fdee8f2",
+  "poolId": "0x91891dfdad067e0b5e35d0ed2e8d965568c46e484619bda77ce6342a74dfb0e0",
+  "finalizedBlock": "65033096",
+  "finalizedSource": "finalized",
+  "pass": true,
+  "meetsSelectionRule": true,
+  "checks": [
+    {
+      "name": "chainId == 130",
+      "pass": true,
+      "detail": "chainId=130"
+    },
+    {
+      "name": "archive eth_call (Initialize binary search)",
+      "pass": true,
+      "detail": "27 archive eth_calls"
+    },
+    {
+      "name": "Initialize found",
+      "pass": true,
+      "detail": "block 63992330 (binary search: 63992330)"
+    },
+    {
+      "name": "PoolId recomputes",
+      "pass": true,
+      "detail": "keccak256(PoolKey)=0x91891dfdad067e0b5e35d0ed2e8d965568c46e484619bda77ce6342a74dfb0e0"
+    },
+    {
+      "name": "hooks == 0",
+      "pass": true,
+      "detail": "hooks=0x0000000000000000000000000000000000000000"
+    },
+    {
+      "name": "static fee (fee != 0x800000, fee <= 1,000,000)",
+      "pass": true,
+      "detail": "fee=2500"
+    },
+    {
+      "name": "currency0 non-zero (ERC20/ERC20)",
+      "pass": true,
+      "detail": "currency0=0x15d0e0c55a3e7ee67152ad7e89acf164253ff68d"
+    },
+    {
+      "name": "ERC20 metadata 0x15d0e0c55a3e7ee67152ad7e89acf164253ff68d",
+      "pass": true,
+      "detail": "hasCode=true decimals=18 symbol=HYPE"
+    },
+    {
+      "name": "ERC20 metadata 0x8f187aa05619a017077f5308904739877ce9ea21",
+      "pass": true,
+      "detail": "hasCode=true decimals=18 symbol=UNI"
+    },
+    {
+      "name": "history span <= 5200000 blocks (ADR-008)",
+      "pass": true,
+      "detail": "finalized 65033096 - Initialize 63992330 = 1040766 blocks (~12.0 days)"
+    }
+  ],
+  "initialize": {
+    "blockNumber": "63992330",
+    "blockHash": "0xb824daba62c13b9d179eed87b2acd112536ec3b9ba774db9c6d1cacbb7392a53",
+    "transactionHash": "0x64122f3b5f38f5f7c03abed6453ffe4e4a1abbef655dda715641afe00fe13c7e",
+    "transactionIndex": 1,
+    "logIndex": 0,
+    "sqrtPriceX96": "288117179952201802684661939526",
+    "tick": 25822
+  },
+  "poolKey": {
+    "currency0": "0x15d0e0c55a3e7ee67152ad7e89acf164253ff68d",
+    "currency1": "0x8f187aa05619a017077f5308904739877ce9ea21",
+    "fee": 2500,
+    "tickSpacing": 25,
+    "hooks": "0x0000000000000000000000000000000000000000"
+  },
+  "tokens": [
+    {
+      "address": "0x15d0e0c55a3e7ee67152ad7e89acf164253ff68d",
+      "decimals": 18,
+      "symbol": "HYPE",
+      "name": "HYPE",
+      "hasCode": true
+    },
+    {
+      "address": "0x8f187aa05619a017077f5308904739877ce9ea21",
+      "decimals": 18,
+      "symbol": "UNI",
+      "name": "Uniswap",
+      "hasCode": true
+    }
+  ],
+  "swapCount": "7478",
+  "historySpanBlocks": "1040766",
+  "swapCountCapped": false,
+  "protocolFeeUpdatedCount": "0",
+  "protocolFeeUpdatedCountComplete": true,
+  "archive": {
+    "block": "65033096",
+    "method": "StateView.getSlot0+PoolManager.extsload",
+    "ok": true,
+    "detail": "27 archive eth_calls"
+  },
+  "initSearch": {
+    "probes": 27,
+    "methods": {
+      "StateView.getSlot0": 26,
+      "PoolManager.extsload": 1
+    }
+  },
+  "logFetch": {
+    "largestKnownGoodRange": "1001",
+    "calls": 1127,
+    "failures": 77,
+    "rateLimits": 66,
+    "concurrency": {
+      "initial": 4,
+      "min": 1,
+      "final": 1
+    }
+  }
+}

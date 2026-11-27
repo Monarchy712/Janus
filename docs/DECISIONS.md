@@ -111,6 +111,39 @@ Format (from docs/IMPLEMENTATION_PLAN.md): `## ADR-NNN Title — Date — Status
 - **Evidence (file@commit):** `forge test` → `9 tests passed, 0 failed, 0 skipped` (MockTokenTest 8, SmokeTest 1).
 - **Consequences:** No AGPL code is compiled into Janus tests. Items 4–5 are implemented in P1-T1 (`cli/lib/logs.ts`, `cli/commands/pool-validate.ts`).
 
+## ADR-005 Pool selection: HYPE/UNI 0.25% (`0x91891dfd…b0e0`)
+- **Date:** 2026-11-27
+- **Status:** Accepted under the Part C rule (chosen by Claude without approval as instructed; for user review)
+- **Context:** Part C rule — pick the FIRST pool that satisfies all of: Initialize found; PoolId recomputes; hooks == 0; ERC20/ERC20; static fee; 2,000–30,000 swaps since Initialize; zero ProtocolFeeUpdated (preferred) or a documented count; and (ADR-008) Initialize within 5,200,000 blocks of finalized. Order: primary, backup, then discovery candidates ranked by (1) well-known standard tokens, (2) swap count.
+- **Decision:** `0x91891dfdad067e0b5e35d0ed2e8d965568c46e484619bda77ce6342a74dfb0e0`.
+  - PoolKey: currency0 `0x15d0e0c55a3e7ee67152ad7e89acf164253ff68d` (HYPE, 18 decimals), currency1 `0x8f187aa05619a017077f5308904739877ce9ea21` (UNI, name "Uniswap", 18 decimals), fee 2500, tickSpacing 25, hooks `0x0000000000000000000000000000000000000000`.
+  - Initialize: block 63,992,330, tx `0x64122f3b5f38f5f7c03abed6453ffe4e4a1abbef655dda715641afe00fe13c7e` (txIndex 1, logIndex 0), sqrtPriceX96 288117179952201802684661939526, tick 25822. Found by binary search in 27 archive calls (26 StateView, 1 extsload).
+  - PoolId recomputes: yes. History span: 1,040,766 blocks (~12.0 days) ≤ 5,200,000.
+  - Swaps since Initialize: **7,478** (exact, uncapped). ProtocolFeeUpdated: **0** (complete count).
+  - Finalized block at validation: 65,033,096 (`finalized` tag). Swap count: 1,127 eth_getLogs calls, 66 rate-limit backoffs, concurrency 4→2→1.
+  - Full output: `reports/validation/0x91891dfdad067e0b5e35d0ed2e8d965568c46e484619bda77ce6342a74dfb0e0.json`.
+- **Rejected earlier candidates:**
+  - Primary `0xbd0f3a7cf4cf5f48ebe850474c8c0012fa5fe893ab811a8b8743a52b83aa8939` (WBTC/USDC, fee 3000, tickSpacing 60): all key checks pass (Initialize block 15,735,331, tx `0x90fca6a99a147bcc52718b3af825d01937c08ea211e7c54cc91594783e0efb59`, PoolId recomputes, hooks 0), but **history span 49,296,700 blocks (~571 days) > 5,200,000 (ADR-008)**. Swaps not counted.
+  - Backup `0x77ea9d2be50eb3e82b62db928a1bcc573064dd2a14f5026847e755518c8659c9` (USDC/USD₮0, fee 100, tickSpacing 1): all key checks pass (Initialize block 12,876,338, tx `0x719223dec1c0ca89f085146a305f980ca73aa1a3fe83d5e465de51ece411f15a`), but **history span 52,155,693 blocks (~604 days) > 5,200,000 (ADR-008)**. Swaps not counted.
+  - `0x53b06f1b…5b24`: excluded by instruction (different WBTC/USDC pool).
+  - Discovery, newest 30 days (blocks 62,440,031–65,032,031; 31 Initialize events, 9 hookless static-fee ERC20/ERC20; 5,237 calls, 151 rate-limit backoffs; `reports/discovery.json`):
+
+| PoolId | Initialize block | fee / tickSpacing | currency0 / currency1 | swaps | outcome |
+|---|---|---|---|---|---|
+| `0xcf635797579703fa5c0dd567af0f8f90183e0e24950003cbec5a90415c624b2b` | 62556612 | 75 / 1 | `0x078d782b760474a361dda0af3839290b0ef57ad6` / `0x2615a94df961278dcbc41fb0a54fec5f10a693ae` | 206 | rejected: 206 swaps (outside 2,000–30,000) |
+| `0x10dfd07055a1620854eafdfdc487c081f90dd1745065c6fcdb8dc0ae16714d94` | 62638864 | 75 / 1 | `0x8f187aa05619a017077f5308904739877ce9ea21` / `0xbde8a5331e8ac4831cf8ea9e42e229219eafab97` | 4 | rejected: 4 swaps (outside 2,000–30,000) |
+| `0x6e96e1eb9ba5db6f8ebef1c8b09dd78791ac7a28b21c047b7b06d542109fd2e8` | 62946360 | 75 / 1 | `0x078d782b760474a361dda0af3839290b0ef57ad6` / `0x999999990237e901c537bbd768e09562be02efa5` | 292 | rejected: 292 swaps (outside 2,000–30,000) |
+| `0xff3651858c0ffce9b73b2b6fe59405d3fc7564822cd79c8f1270aa45146c7dde` | 62967484 | 5000 / 50 | `0x0555e30da8f98308edb960aa94c0db47230d2b9c` / `0x15d0e0c55a3e7ee67152ad7e89acf164253ff68d` | 379 | rejected: 379 swaps (outside 2,000–30,000) |
+| `0x91891dfdad067e0b5e35d0ed2e8d965568c46e484619bda77ce6342a74dfb0e0` | 63992330 | 2500 / 25 | `0x15d0e0c55a3e7ee67152ad7e89acf164253ff68d` / `0x8f187aa05619a017077f5308904739877ce9ea21` | 7478 | CHOSEN |
+| `0x161537a41d0e8f756d0c9f8954b24c95f710dadddaaaf2ca387041575e8132fb` | 64146486 | 2000 / 20 | `0x078d782b760474a361dda0af3839290b0ef57ad6` / `0x8f187aa05619a017077f5308904739877ce9ea21` | 778 | rejected: 778 swaps (outside 2,000–30,000) |
+| `0xdaffafbf901558b9609ea8ccc2286780a9df8f749a1fc3fba601e04a8074e2e6` | 64235728 | 2000 / 20 | `0x89f7c0870794103744c8042630cc1c846a858e57` / `0x8f187aa05619a017077f5308904739877ce9ea21` | 2 | rejected: 2 swaps (outside 2,000–30,000) |
+| `0x9651fac25feb0b12ccb05e6a0dbdd9cb2dd264b01ddd8fe7d5419d7eb4a8a8ba` | 64807730 | 800000 / 8000 | `0x078d782b760474a361dda0af3839290b0ef57ad6` / `0x14d9143becc348920b68d123687045db49a016c6` | 0 | rejected: 0 swaps (outside 2,000–30,000) |
+| `0x522d3aa38bea5f73173ca0242e4ba1e60bd92ca40cd8e8ce965e0f9483ef8550` | 64807952 | 880000 / 8800 | `0x078d782b760474a361dda0af3839290b0ef57ad6` / `0xa06b10db9f390990364a3984c04fadf1c13691b5` | 0 | rejected: 0 swaps (outside 2,000–30,000) |
+
+- **Why this one:** it is the only pool from primary, backup and the 30-day discovery that meets every Part C criterion, so the 60-day extension was not needed. Its token tier is 0: `UNI` is a well-known symbol but its address is not in the independently verified list (`cli/commands/pool-discover.ts` `VERIFIED_TOKENS`), and `HYPE` is not a well-known symbol. Tier only orders candidates; it is not a pass/fail criterion.
+- **Evidence (file@commit):** the validation and discovery JSON files above.
+- **Consequences / risks:** 18/18-decimal pair, so amounts are large integers (fits int128). Tick spacing 25 and fee 2500 differ from the blueprint's WBTC/USDC assumptions; nothing in the replay depends on them. HYPE is a token whose provenance on Unichain is unverified; for replay the tokens are mocks at the original addresses, so token behaviour (fees on transfer, rebasing) does not affect PoolManager state — but if the real token is non-standard, historical amounts could still reflect it only through the pool's own accounting, which the replay reproduces. A user who prefers well-known tokens can run the 60-day discovery (ADR-007) for more candidates.
+
 ## ADR-006 Finality fallback when the RPC rejects the `finalized` tag
 - **Date:** 2026-11-27
 - **Status:** Accepted (user, 2026-11-27). The current endpoint serves `finalized` (probe: `"finalizedSource": "finalized"`); the fallback is kept.

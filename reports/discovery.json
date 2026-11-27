@@ -1,0 +1,189 @@
+{
+  "schema": "janus.discovery/0.1",
+  "chainId": 130,
+  "days": 30,
+  "fromBlock": "62440031",
+  "toBlock": "65032031",
+  "finalizedSource": "finalized",
+  "initializeEventsScanned": 31,
+  "hooklessStaticErc20": 9,
+  "ranked": [
+    {
+      "poolId": "0x91891dfdad067e0b5e35d0ed2e8d965568c46e484619bda77ce6342a74dfb0e0",
+      "initBlock": "63992330",
+      "initTx": "0x64122f3b5f38f5f7c03abed6453ffe4e4a1abbef655dda715641afe00fe13c7e",
+      "poolKey": {
+        "currency0": "0x15d0e0c55a3e7ee67152ad7e89acf164253ff68d",
+        "currency1": "0x8f187aa05619a017077f5308904739877ce9ea21",
+        "fee": 2500,
+        "tickSpacing": 25,
+        "hooks": "0x0000000000000000000000000000000000000000"
+      },
+      "swapCount": "7478",
+      "inWindow": true,
+      "tokens": [
+        {
+          "address": "0x15d0e0c55a3e7ee67152ad7e89acf164253ff68d",
+          "symbol": "HYPE",
+          "decimals": 18,
+          "verified": false
+        },
+        {
+          "address": "0x8f187aa05619a017077f5308904739877ce9ea21",
+          "symbol": "UNI",
+          "decimals": 18,
+          "verified": false
+        }
+      ],
+      "tokenTier": 0
+    }
+  ],
+  "all": [
+    {
+      "poolId": "0xcf635797579703fa5c0dd567af0f8f90183e0e24950003cbec5a90415c624b2b",
+      "initBlock": "62556612",
+      "initTx": "0x5aa05d0f508b67891ea86dce397c538a0605001d929db75b3af3cecb3ea62ece",
+      "poolKey": {
+        "currency0": "0x078d782b760474a361dda0af3839290b0ef57ad6",
+        "currency1": "0x2615a94df961278dcbc41fb0a54fec5f10a693ae",
+        "fee": 75,
+        "tickSpacing": 1,
+        "hooks": "0x0000000000000000000000000000000000000000"
+      },
+      "swapCount": "206",
+      "inWindow": false
+    },
+    {
+      "poolId": "0x10dfd07055a1620854eafdfdc487c081f90dd1745065c6fcdb8dc0ae16714d94",
+      "initBlock": "62638864",
+      "initTx": "0x3ad1af9546cd30eddd04ac06b1e8c64740ba3dec15b56917626c06851e8127c0",
+      "poolKey": {
+        "currency0": "0x8f187aa05619a017077f5308904739877ce9ea21",
+        "currency1": "0xbde8a5331e8ac4831cf8ea9e42e229219eafab97",
+        "fee": 75,
+        "tickSpacing": 1,
+        "hooks": "0x0000000000000000000000000000000000000000"
+      },
+      "swapCount": "4",
+      "inWindow": false
+    },
+    {
+      "poolId": "0x6e96e1eb9ba5db6f8ebef1c8b09dd78791ac7a28b21c047b7b06d542109fd2e8",
+      "initBlock": "62946360",
+      "initTx": "0x7033b19e2e142bc09e457502effe789b7c9fbb64f2528f72d0d0c7a41f9fbdd4",
+      "poolKey": {
+        "currency0": "0x078d782b760474a361dda0af3839290b0ef57ad6",
+        "currency1": "0x999999990237e901c537bbd768e09562be02efa5",
+        "fee": 75,
+        "tickSpacing": 1,
+        "hooks": "0x0000000000000000000000000000000000000000"
+      },
+      "swapCount": "292",
+      "inWindow": false
+    },
+    {
+      "poolId": "0xff3651858c0ffce9b73b2b6fe59405d3fc7564822cd79c8f1270aa45146c7dde",
+      "initBlock": "62967484",
+      "initTx": "0x8ba49aef42e4d5ca8d058164a6271689ea867edc4067629adc6fec8ddf282708",
+      "poolKey": {
+        "currency0": "0x0555e30da8f98308edb960aa94c0db47230d2b9c",
+        "currency1": "0x15d0e0c55a3e7ee67152ad7e89acf164253ff68d",
+        "fee": 5000,
+        "tickSpacing": 50,
+        "hooks": "0x0000000000000000000000000000000000000000"
+      },
+      "swapCount": "379",
+      "inWindow": false
+    },
+    {
+      "poolId": "0x91891dfdad067e0b5e35d0ed2e8d965568c46e484619bda77ce6342a74dfb0e0",
+      "initBlock": "63992330",
+      "initTx": "0x64122f3b5f38f5f7c03abed6453ffe4e4a1abbef655dda715641afe00fe13c7e",
+      "poolKey": {
+        "currency0": "0x15d0e0c55a3e7ee67152ad7e89acf164253ff68d",
+        "currency1": "0x8f187aa05619a017077f5308904739877ce9ea21",
+        "fee": 2500,
+        "tickSpacing": 25,
+        "hooks": "0x0000000000000000000000000000000000000000"
+      },
+      "swapCount": "7478",
+      "inWindow": true,
+      "tokens": [
+        {
+          "address": "0x15d0e0c55a3e7ee67152ad7e89acf164253ff68d",
+          "symbol": "HYPE",
+          "decimals": 18,
+          "verified": false
+        },
+        {
+          "address": "0x8f187aa05619a017077f5308904739877ce9ea21",
+          "symbol": "UNI",
+          "decimals": 18,
+          "verified": false
+        }
+      ],
+      "tokenTier": 0
+    },
+    {
+      "poolId": "0x161537a41d0e8f756d0c9f8954b24c95f710dadddaaaf2ca387041575e8132fb",
+      "initBlock": "64146486",
+      "initTx": "0x959a7e90bd8998abe87134c898e312b7e1784cc0fa1ea424271ae78353f0ef95",
+      "poolKey": {
+        "currency0": "0x078d782b760474a361dda0af3839290b0ef57ad6",
+        "currency1": "0x8f187aa05619a017077f5308904739877ce9ea21",
+        "fee": 2000,
+        "tickSpacing": 20,
+        "hooks": "0x0000000000000000000000000000000000000000"
+      },
+      "swapCount": "778",
+      "inWindow": false
+    },
+    {
+      "poolId": "0xdaffafbf901558b9609ea8ccc2286780a9df8f749a1fc3fba601e04a8074e2e6",
+      "initBlock": "64235728",
+      "initTx": "0x90373561fae765c288e154da9112a653162d711ce193e705f4c2b8b347b251ab",
+      "poolKey": {
+        "currency0": "0x89f7c0870794103744c8042630cc1c846a858e57",
+        "currency1": "0x8f187aa05619a017077f5308904739877ce9ea21",
+        "fee": 2000,
+        "tickSpacing": 20,
+        "hooks": "0x0000000000000000000000000000000000000000"
+      },
+      "swapCount": "2",
+      "inWindow": false
+    },
+    {
+      "poolId": "0x9651fac25feb0b12ccb05e6a0dbdd9cb2dd264b01ddd8fe7d5419d7eb4a8a8ba",
+      "initBlock": "64807730",
+      "initTx": "0xa84280a7d164abb8cc3846b348757660ee8e3a3c52b7c4ffc4613251231966f8",
+      "poolKey": {
+        "currency0": "0x078d782b760474a361dda0af3839290b0ef57ad6",
+        "currency1": "0x14d9143becc348920b68d123687045db49a016c6",
+        "fee": 800000,
+        "tickSpacing": 8000,
+        "hooks": "0x0000000000000000000000000000000000000000"
+      },
+      "swapCount": "0",
+      "inWindow": false
+    },
+    {
+      "poolId": "0x522d3aa38bea5f73173ca0242e4ba1e60bd92ca40cd8e8ce965e0f9483ef8550",
+      "initBlock": "64807952",
+      "initTx": "0x620be4965c3578df5d340f0333a67293568a92573402ddd06cc9cd140476cf01",
+      "poolKey": {
+        "currency0": "0x078d782b760474a361dda0af3839290b0ef57ad6",
+        "currency1": "0xa06b10db9f390990364a3984c04fadf1c13691b5",
+        "fee": 880000,
+        "tickSpacing": 8800,
+        "hooks": "0x0000000000000000000000000000000000000000"
+      },
+      "swapCount": "0",
+      "inWindow": false
+    }
+  ],
+  "logFetch": {
+    "calls": 5237,
+    "rateLimits": 151,
+    "largestKnownGoodRange": "1001"
+  }
+}

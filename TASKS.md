@@ -18,7 +18,7 @@ Schedule and cuts per ADR-002; see docs/DECISIONS.md.
 - [x] ADR-007 Binary-search Initialize + concurrent log fetcher — owner: Claude — started: 2026-11-27 — done: 2026-11-27 — evidence: `npm test` → `Test Files 5 passed (5)`, `Tests 30 passed (30)`; `npm run lint` clean
 
 ## P1 Pool selection and tape — Nov 27 (T1), Nov 28 (T2/T3)
-- [ ] P1-T1 Pool validation and RPC probe — owner: Claude — started: 2026-11-27 — done: — evidence: code + mock-transport tests pass (`npm test` → `Tests 18 passed (18)`; `forge test --match-contract PoolIdTest` → `[PASS] test_toId_matchesTypeScript()`, U-02). `npm run janus -- rpc probe` → chainId 130, latest 65030380, `finalized` tag unsupported (ADR-006), archive eth_call OK at block 30,000,000, **largest pool-filtered eth_getLogs range = 10 blocks (Alchemy Free tier) → STOP condition**. Pool validation not yet run on-chain.
+- [x] P1-T1 Pool validation and RPC probe — owner: Claude — started: 2026-11-27 — done: 2026-11-27 — evidence: `npm run janus -- rpc probe` → chainId 130, finalized tag served, largest pool-filtered getLogs range 1000, archive eth_call OK; `npm run janus -- pool validate` → primary and backup rejected on ADR-008 span (49,296,700 / 52,155,693 blocks); `npm run janus -- pool discover --days 30` → 9 hookless static candidates, 1 in window; chosen `0x91891dfd…b0e0` passes all checks, 7,478 swaps, 0 ProtocolFeeUpdated (ADR-005); `npm test` → `Tests 48 passed (48)`
 - [ ] P1-T2 Tape builder — owner: — started: — done: — evidence:
 - [ ] P1-T3 Checkpoints — owner: — started: — done: — evidence:
 
