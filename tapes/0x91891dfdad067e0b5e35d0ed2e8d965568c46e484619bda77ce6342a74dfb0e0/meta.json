@@ -1,0 +1,90 @@
+{
+  "schema": "janus.tape/0.1",
+  "chainId": "130",
+  "poolManager": "0x1f98400000000000000000000000000000000004",
+  "stateView": "0x86e8631a016f9068c3f085faf484ee3f5fdee8f2",
+  "poolId": "0x91891dfdad067e0b5e35d0ed2e8d965568c46e484619bda77ce6342a74dfb0e0",
+  "poolKey": {
+    "currency0": "0x15d0e0c55a3e7ee67152ad7e89acf164253ff68d",
+    "currency1": "0x8f187aa05619a017077f5308904739877ce9ea21",
+    "fee": "2500",
+    "tickSpacing": "25",
+    "hooks": "0x0000000000000000000000000000000000000000"
+  },
+  "tokens": [
+    {
+      "address": "0x15d0e0c55a3e7ee67152ad7e89acf164253ff68d",
+      "decimals": "18",
+      "symbol": "HYPE"
+    },
+    {
+      "address": "0x8f187aa05619a017077f5308904739877ce9ea21",
+      "decimals": "18",
+      "symbol": "UNI"
+    }
+  ],
+  "fromBlock": "63992330",
+  "toBlock": "65033626",
+  "fromBlockHash": "0xb824daba62c13b9d179eed87b2acd112536ec3b9ba774db9c6d1cacbb7392a53",
+  "toBlockHash": "0x80a3de6ffd2650fa891801574db21247c55a4fb5004555121197398aa4039a06",
+  "events": {
+    "INIT": 1,
+    "MODIFY": 20,
+    "SWAP": 7478,
+    "DONATE": 0,
+    "PFEE": 0,
+    "total": 7499
+  },
+  "tapeHash": "0x475c4ef25cce71420ed55ec57353ddc2c00158cdae836551c567b189517d966c",
+  "chunkSize": "2000",
+  "chunkCount": "4",
+  "chunks": [
+    {
+      "file": "tape.bin.000",
+      "events": 2000,
+      "keccak256": "0x9137ee5bff3fb28b7a69411107c200cc665fd578134d215f5bdfbbf33979a1c5"
+    },
+    {
+      "file": "tape.bin.001",
+      "events": 2000,
+      "keccak256": "0xbfed4deed2a24482786b04fd6e975ae74fd724f6b01d693eb85f79fb549b3f58"
+    },
+    {
+      "file": "tape.bin.002",
+      "events": 2000,
+      "keccak256": "0x9d24e5a54a8e8fcef5c6ad3786f361ad00829cc535eb2ca99ce5eb1b4844f0f8"
+    },
+    {
+      "file": "tape.bin.003",
+      "events": 1499,
+      "keccak256": "0x97ddb479479a690e259c7da9b81d6cb1602b320a1be86ce4c13e359802e8ab46"
+    }
+  ],
+  "finalizedBlockAtBuild": "65033626",
+  "finalizedSource": "finalized",
+  "duplicatesRemoved": 0,
+  "timestamps": {
+    "source": "log.blockTimestamp",
+    "formulaCrossCheck": "bn + 1730748359",
+    "formulaMismatches": 0
+  },
+  "ledger": {
+    "windows": 1041,
+    "file": "ledger.json"
+  },
+  "rpc": {
+    "largestKnownGoodRange": "1001",
+    "concurrency": {
+      "initial": 4,
+      "min": 1,
+      "final": 1
+    },
+    "logCalls": 1104,
+    "headerCalls": 6354,
+    "rateLimits": 42,
+    "archive": true
+  },
+  "toolVersion": "janus/0.1.0",
+  "v4CorePin": "v4.0.0@e50237c43811bd9b526eff40f26772152a42daba",
+  "createdAt": "2026-11-27T13:01:34.412Z"
+}

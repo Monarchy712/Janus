@@ -19,7 +19,7 @@ Schedule and cuts per ADR-002; see docs/DECISIONS.md.
 
 ## P1 Pool selection and tape — Nov 27 (T1), Nov 28 (T2/T3)
 - [x] P1-T1 Pool validation and RPC probe — owner: Claude — started: 2026-11-27 — done: 2026-11-27 — evidence: `npm run janus -- rpc probe` → chainId 130, finalized tag served, largest pool-filtered getLogs range 1000, archive eth_call OK; `npm run janus -- pool validate` → primary and backup rejected on ADR-008 span (49,296,700 / 52,155,693 blocks); `npm run janus -- pool discover --days 30` → 9 hookless static candidates, 1 in window; chosen `0x91891dfd…b0e0` passes all checks, 7,478 swaps, 0 ProtocolFeeUpdated (ADR-005); `npm test` → `Tests 48 passed (48)`
-- [ ] P1-T2 Tape builder — owner: — started: — done: — evidence:
+- [x] P1-T2 Tape builder — owner: Claude — started: 2026-11-27 — done: 2026-11-27 — evidence: `npm run janus -- tape build --pool 0x91891dfd…b0e0` → 7,499 events (INIT 1, MODIFY 20, SWAP 7,478, DONATE 0, PFEE 0), blocks 63,992,330–65,033,626, 1,041 contiguous windows, 1,104 log calls + 6,354 header calls (all block hashes and timestamps matched), 0 duplicates, 0 timestamp-formula mismatches, tapeHash 0x475c4ef25cce71420ed55ec57353ddc2c00158cdae836551c567b189517d966c, 4 chunks, 7.4 MB (committed); `npm run janus -- tape verify` → ok, errors []; `npm test` → decoding, shuffled sort/dedupe, hash stability (U-01 TS, U-06) pass
 - [ ] P1-T3 Checkpoints — owner: — started: — done: — evidence:
 
 ## P2 Replay infrastructure — Nov 28
