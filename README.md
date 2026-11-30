@@ -13,6 +13,22 @@ sends a transaction.
 > **Read the [Assumptions and limitations](#assumptions-and-limitations) before quoting any result.** All benchmark
 > numbers are counterfactual, and on this tape they are dominated by one regime.
 
+## Use Janus with Claude Code
+
+The repo ships a [Claude Code](https://code.claude.com) project skill (`.claude/skills/janus/`). It lets you use
+Janus by asking in plain language instead of learning the CLI. Clone the repo and install the prerequisites from the
+[Quickstart](#quickstart-from-a-clean-clone-no-rpc-needed). Then open Claude Code in the repo root (`claude`) and ask, for example:
+
+- "Show me how Janus proves the rebuild is exact."
+- "Benchmark the StepFeeHook example against the baseline and explain the result."
+- "Can Janus test my hook?" (paste or point to the `.sol` file). It checks compatibility first, derives the
+  permission flags, writes the config and runs the benchmark.
+- "What does REANCHORING mean in my report?"
+
+Type `/janus` to invoke the skill explicitly. It runs only the documented commands, never sends transactions or
+handles keys, never prints the RPC URL from `.env`, stops if calibration has any FAIL, and quotes every number with
+its label. Expected behaviour per prompt: [docs/SKILL_TESTS.md](docs/SKILL_TESTS.md).
+
 ## Evidence
 
 Pool 1 (the main evidence): Uniswap v4 **HYPE/UNI, fee 0.25%, tick spacing 25, no hook** on Unichain
