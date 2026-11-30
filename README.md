@@ -13,9 +13,10 @@ sends a transaction.
 
 ## Evidence
 
-All on one real pool: Uniswap v4 **HYPE/UNI, fee 0.25%, tick spacing 25, no hook** on Unichain
+Pool 1 (the main evidence): Uniswap v4 **HYPE/UNI, fee 0.25%, tick spacing 25, no hook** on Unichain
 (PoolId `0x91891dfdad067e0b5e35d0ed2e8d965568c46e484619bda77ce6342a74dfb0e0`; why this pool: `docs/DECISIONS.md`
-ADR-005).
+ADR-005). A second pool on Base, used as a protocol-fee stress test, is
+[below](#second-pool-a-protocol-fee-stress-test-on-base).
 
 | Check | Result | Where |
 |---|---|---|
@@ -26,7 +27,7 @@ ADR-005).
 | FixedFeeHook twin | a dynamic-fee twin with a hook charging the historical fee reproduces the hookless replay exactly: 7,478 / 7,478 swaps, 15 / 15 checkpoints, same raw hash; only PoolId, hook address, gas and the stored `slot0.lpFee` differ | `test/Twin.t.sol`, ADR-010 |
 | Arbitrage accounting | for every arbitrage trade, LPs' ex-fee loss = arbitrageur's net profit + fees paid, within stated rounding (max 3 wei per token over 3,224 arbitrage blocks, 0 violations) | ADR-019 |
 | Reproducible report (R-01, E-01) | two full benchmark runs give the same canonical tearsheet hash, and so does a fresh clone with only the needed submodules, no RPC and no `.env`: **`0xfeebe6ff…92e6`**. The hash binds code content, not the git commit, so docs-only commits do not change it | `reports/tearsheet.json`, ADR-018, ADR-021–023 |
-| Tests | `forge test --no-match-contract Benchmark` → 81 passed (82 including the CLI-driven `BenchmarkTest`); `npm test` → 67 passed | CI |
+| Tests | `forge test --no-match-contract Benchmark` → 83 passed (84 including the CLI-driven `BenchmarkTest`); `npm test` → 83 passed | CI |
 
 ## Quickstart (from a clean clone, no RPC needed)
 
@@ -47,11 +48,16 @@ npm run janus -- tape verify --tape tapes/0x91891dfdad067e0b5e35d0ed2e8d965568c4
 npm run janus -- calibrate --tape tapes/0x91891dfdad067e0b5e35d0ed2e8d965568c46e484619bda77ce6342a74dfb0e0
 npm run janus -- benchmark --config janus.config.json
 npm run janus -- report
+npm run janus -- tape verify --tape tapes/0xa06fe0abc6419e4059e56db2c78ce38ebe941af0932e52213a2a95d1bbad52ea
+npm run janus -- calibrate --tape tapes/0xa06fe0abc6419e4059e56db2c78ce38ebe941af0932e52213a2a95d1bbad52ea
+npm run janus -- benchmark --config janus.base.config.json
+npm run janus -- report --input reports/pool2/results.json --output reports/pool2/index.html
 ```
 
 After the submodules, `forge build` takes about 20 s, the Foundry tests about 15 s and the benchmark about 25 s.
-Then open `reports/index.html` in a browser. `benchmark` prints the canonical tearsheet hash (`0xfeebe6ff…92e6`);
-run it twice, or in another clone of the same code, and the hash is the same. Only `reports/tearsheet.json` changes
+Then open `reports/index.html` (pool 1) and `reports/pool2/index.html` (pool 2) in a browser. Each `benchmark` prints
+its canonical tearsheet hash (pool 1 `0xfeebe6ff…92e6`, pool 2 `0x2e37bd3b…3420`); run it twice, or in another clone
+of the same code, and the hash is the same. Only the tearsheet files change
 relative to the committed files (it records the current git commit as an informational field); `results.json` and
 the raw exports come out byte-identical. A full `git clone --recurse-submodules` also works, just slower.
 
@@ -117,12 +123,17 @@ difference comes from after it (see limitations). CuratedRangeHook's higher fees
 but widen the no-arbitrage band, so LPs' gross ex-fee loss (the LVR proxy) rises; most of it comes back as fees
 (ADR-019).
 
-## Second pool (Base, with protocol fees)
+## Second pool: a protocol-fee stress test on Base
 
 Uniswap v4 **WETH/VIOR, fee 0.01%, tick spacing 1, no hook** on Base (PoolId
 `0xa06fe0abc6419e4059e56db2c78ce38ebe941af0932e52213a2a95d1bbad52ea`; ADR-025). It is the only pool initialized in
 the endpoint's 60-day archive window that meets every rule **and** has swaps under a real, non-zero protocol fee
-(`0x019019` = 25 pips each direction, set at event 25). One single-sided LP position; the price falls ~93% over the tape.
+(`0x019019` = 25 pips each direction, set at event 25).
+
+**Read it as a stress test, not a representative market.** It is a freshly launched memecoin pair (VIOR is not a
+well-known token), all liquidity is one single-sided LP position added at launch, and the price falls ~93% over the
+tape. It is here because it is the only pool in reach that exercises protocol-fee replay on real data; the replay
+results below (exact calibration, exact twin) are the point, and the LP-strategy numbers say little about other pools.
 
 | Check | Result |
 |---|---|
@@ -144,7 +155,14 @@ historical price; arbitrage fees split between LPs and the protocol (ADR-026).
 
 Here the LVR proxy is almost entirely the falling launch price (historical trades), and after the benchmark start
 the volatility EWMA sits below its pre-benchmark median, so CuratedRangeHook mostly charges its minimum (20 pips) and
-earns less than the fixed 100. Reproduce: `npm run janus -- calibrate --tape tapes/0xa06fe0ab…52ea`, then
+earns less than the fixed 100.
+
+**Cross-pool finding.** The same CuratedRangeHook rules, applied to each pool's own pre-benchmark data, **helped LPs on
+pool 1** (+11.952 UNI with StaticRange, +4.407 with BandRebalance, almost all after the withdrawal) and **hurt them on
+pool 2** (−9,382 and −968 VIOR). A volatility fee calibrated on the past pays off only if volatility after entry stays
+near what it was before; on pool 2 it fell, so the hook charged its minimum. Neither result generalises on its own.
+
+Reproduce: `npm run janus -- calibrate --tape tapes/0xa06fe0ab…52ea`, then
 `npm run janus -- benchmark --config janus.base.config.json` and
 `npm run janus -- report --input reports/pool2/results.json --output reports/pool2/index.html`.
 
@@ -198,6 +216,11 @@ anchoring arbitrageur, then calls the strategy once — strategies never see fut
 - **Protocol-fee replay is proven on real data** (pool 2: 2,686 swaps under a directional protocol fee, exact). The
   real tapes exercise EXACT_IN and EXACT_OUT only (LIMIT 0, ZERO_MOVE 0 in both histograms); LIMIT and ZERO_MOVE
   classification and Donate replay are still proven only by synthetic tests.
+- **Two parameter rules are new for pool 2 (ADR-027).** k is rounded to an integer because the hook takes an integer:
+  pool 2's raw value is 1.65, so k = 2, a coarse step (each tick of EWMA moves the fee by 2 pips on a 100-pip base).
+  The BandRebalance width has a data-derived floor, max(10·tickSpacing, pre-benchmark p99 excursion within the
+  cooldown), because 10·tickSpacing gives a 10-tick range on pool 2 and a negative margin; on pool 1 the old rule
+  still binds, so pool 1's parameters are unchanged.
 - **The tearsheet hash binds code content** (source, test, config and tape trees plus the submodule pins), not the git
   commit: docs-only commits keep it, any code or config change — committed or not — changes it (ADR-022).
 - **Hook compatibility:**
