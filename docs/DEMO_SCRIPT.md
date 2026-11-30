@@ -1,9 +1,45 @@
 # Demo script (3 minutes)
 
 Prepare beforehand (not shown live): the website open in a browser — <https://monarchy712.github.io/Janus/>, or
-`site/index.html` straight from disk after `npm run janus -- site` — and a terminal in the repo root with
-`forge build` and `npm ci` done. Every command below finishes in seconds; no RPC is needed. Section numbers refer to
-the website's table of contents.
+`site/index.html` straight from disk after `npm run janus -- site` — and a terminal in the repo root, pre-warmed with
+the checklist below. Every command below finishes in seconds (calibrate ≈ 9 s, benchmark ≈ 25 s); no RPC and no
+`.env` are needed. Section numbers refer to the website's table of contents.
+
+## Before you record
+
+Measured on 2026-12-01 in a fresh clone with no `.env` and no RPC variables: clone ≈ 18 s, submodules ≈ 31 s,
+`npm ci` ≈ 3 s, cold `forge build` ≈ 22 s (solc 0.8.26 already installed), calibrate ≈ 9 s, benchmark ≈ 25 s (pool 2:
+≈ 4 s and ≈ 11 s). Do all of this off camera, so nothing compiles or installs while recording:
+
+```bash
+git clone https://github.com/Monarchy712/Janus.git ~/janus-demo && cd ~/janus-demo
+git submodule update --init --depth 1 lib/forge-std lib/v4-core
+git -C lib/v4-core submodule update --init --depth 1 lib/solmate
+npm ci --no-fund --no-audit
+forge build --no-lint
+npm run janus -- calibrate --tape tapes/0x91891dfdad067e0b5e35d0ed2e8d965568c46e484619bda77ce6342a74dfb0e0
+npm run janus -- benchmark --config janus.config.json
+npm run janus -- site
+git checkout -- reports site
+git status --short
+```
+
+- The last command must print nothing. `benchmark` rewrites only the informational `gitCommit` in
+  `reports/tearsheet.json`; `git checkout -- reports site` restores it. Run that again after recording.
+- Record from this separate clone, not your working copy: the demo then cannot touch your files, and no `.env` exists
+  there to show by accident. Clone under your home directory, not `/tmp`: Ubuntu's default Firefox is a snap with its
+  own private `/tmp`, so `file://` pages under `/tmp` may not open (`google-chrome site/index.html` works from anywhere).
+- Use `forge build --no-lint` on camera, if at all. Plain `forge build` prints about 2,300 lines of forge-lint warnings
+  (`unsafe-typecast`, `calls-loop`, …), even when nothing recompiles. They are style lints, not errors, and the hashes
+  are the same either way.
+- If you tried the skill's "own hook" flow in this clone, clean it up first (`.claude/skills/janus/SKILL.md`, "Clean
+  up after a test"): a leftover file in `examples/hooks/` changes the benchmark's canonical hash.
+- Optional: `npm run -s janus -- …` hides npm's two-line `> janus@0.1.0 janus` banner. Each live command also prints
+  JSON log lines on stderr (`calibrate.forge`, one `benchmark.forge` per run); that is expected.
+- The explorer links on the site (Uniscan, BaseScan) can show a Cloudflare "Just a moment…" check the first time.
+  Click one before recording, or avoid clicking them on camera.
+
+## Script
 
 | Time | Step | Show | Point at | Say (one line) |
 |---|---|---|---|---|
