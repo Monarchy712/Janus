@@ -26,11 +26,12 @@ function tokSpan(key: string, wei: bigint, signed = false): string {
 }
 function pctDp(v: bigint, den: bigint): number {
   const a = v < 0n ? -v : v;
+  if (a === 0n) return 0;
   return a * 1000n < den ? 3 : 2; // |ratio| < 0.1% → three decimals
 }
 /** "% of initial capital" presentation ratio (ADR-028) */
-function pctSpan(key: string, v: bigint, capital: bigint): string {
-  return `${chk(key, "pct", fmtPct(v, capital, { signed: true, dp: pctDp(v, capital) }))}%`;
+function pctSpan(key: string, v: bigint, capital: bigint, signed = true): string {
+  return `${chk(key, "pct", fmtPct(v, capital, { signed, dp: pctDp(v, capital) }))}%`;
 }
 
 const LABEL_TIP: Record<string, string> = {
@@ -214,7 +215,7 @@ const GH_ICON = `<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><
 function howItWorks(): string {
   const steps = [
     ["download", "Download history", `Read every event of a real pool since it was created into a ${T("tape")}, checking every block hash. Read-only: nothing is ever sent to a chain.`],
-    ["rebuild", "Rebuild the pool", "Deploy a fresh Uniswap v4 PoolManager locally and replay the tape one event at a time, in exact on-chain order."],
+    ["rebuild", "Rebuild the pool", "Deploy a fresh copy of Uniswap v4's core contract (the PoolManager) on a private local chain and replay the tape one event at a time, in exact on-chain order."],
     ["prove", "Prove the rebuild is exact", `Every swap must come out identical and the pool's state must equal on-chain ${T("checkpoint", "checkpoints")}. No tolerances: one mismatch fails the run.`],
     ["bench", "Benchmark hooks and strategies", `Replay the same tape through ${T("twin", "twin pools")} carrying each hook and an ${T("strategy", "LP strategy")}, then compare each with the fixed-fee ${T("baseline")}.`],
   ] as const;
@@ -342,7 +343,7 @@ const FLAG_NAMES: [number, string][] = [
 
 const HOOK_INFO: Record<string, { what: string; names: string[] }> = {
   FixedFeeHook: { what: "Charges exactly the fee the real pool charged, on every swap. It is the baseline: alone, it reproduces history exactly.", names: ["PoolManager", "fee (pips)", "routers allowed to add liquidity"] },
-  CuratedRangeHook: { what: "A volatility fee: raises the fee when the price has recently been jumpy and lowers it when calm, and only lets approved routers add liquidity.", names: ["PoolManager", "curator", "base fee (pips)", "minimum fee (pips)", "maximum fee (pips)", "k: fee change per unit of volatility", "EWMA smoothing α (bps)", "EWMA reference (fee = base fee here)", "routers allowed to add liquidity"] },
+  CuratedRangeHook: { what: "A volatility fee: raises the fee when the price has recently been jumpy and lowers it when calm, and only lets approved routers add liquidity.", names: ["PoolManager", "curator", "base fee (pips)", "minimum fee (pips)", "maximum fee (pips)", "k: fee change in pips per unit of volatility", "volatility smoothing α, in basis points (100 = 1%)", "volatility reference (the fee equals the base fee here)", "routers allowed to add liquidity"] },
   StepFeeHook: { what: "Charges a lower fee while the price is below a chosen tick and a higher fee above it. It was added through config only, as a bring-your-own-hook example.", names: ["PoolManager", "boundary tick", "fee below (pips)", "fee at or above (pips)"] },
 };
 const STRATEGY_INFO: Record<string, (p: Record<string, string>) => string> = {
@@ -395,7 +396,7 @@ function contenders(p: PoolData): string {
     "contenders",
     6,
     "The contenders",
-    `<p>Each benchmark run pairs one ${T("hook")} with one ${T("strategy", "LP strategy")}. Every candidate hook is compared with FixedFeeHook running the same strategy. Colours mark the hook, line style the strategy (solid = StaticRange, dashed = BandRebalance), and marker shapes the hook again — the same in every chart.</p>
+    `<p>Each benchmark run pairs one ${T("hook")} with one ${T("strategy", "LP strategy")}. Every candidate hook is compared with FixedFeeHook running the same strategy. Colours mark the hook, line style the strategy (solid = StaticRange, dashed = BandRebalance), and marker shapes the hook again — the same in every chart. Each card ends with the runtime codehash: the hash of the exact compiled code that was benchmarked, also recorded in the tearsheet.</p>
 <ul class="legend" style="margin-bottom:16px" aria-label="Runs on this pool">${legend}</ul>
 <h3>Hooks</h3><div class="grid2">${hookCards}</div>
 <h3>LP strategies</h3><div class="grid2">${stratCards}</div>
@@ -464,7 +465,7 @@ function resultsSection(p: PoolData): string {
     "results",
     7,
     "Results",
-    `<p>For each candidate hook: how much more (or less) ${T("hedged-pnl", "hedged LP PnL")} the LP strategy kept than with the fixed-fee ${T("baseline")}, in ${esc(p.sym1)} at the real pool's price. The bars split it into the change in fees earned and the change in the ${T("lvr", "LVR proxy")}. Gas is shown separately in gas units: it is not priced in tokens.</p>
+    `<p>Δ (“delta”) means the difference from the baseline. For each candidate hook: how much more (or less) ${T("hedged-pnl", "hedged LP PnL")} the LP strategy kept than with the fixed-fee ${T("baseline")}, in ${esc(p.sym1)} at the real pool's price. The bars split it into the change in fees earned and the change in the ${T("lvr", "LVR proxy")}. Gas is shown separately in gas units: it is not priced in tokens.</p>
 ${wBox}<div class="headline">${cards}</div>`,
   );
 }
@@ -632,7 +633,7 @@ function cell(p: PoolData, r: RunData, seg: string, k: string): string {
   const v = BigInt(m.value);
   const key = `m.${p.slug}.${r.id}.${seg}.${k}`;
   if (m.unit.startsWith("token0 wei") || m.unit.startsWith("token1 wei")) {
-    const pct = m.unit.startsWith("token1 wei") && !RAW_AMOUNT.has(k) ? `<span class="pct">${pctSpan(`mp.${p.slug}.${r.id}.${seg}.${k}`, v, r.capital)}</span>` : "";
+    const pct = m.unit.startsWith("token1 wei") && !RAW_AMOUNT.has(k) ? `<span class="pct">${pctSpan(`mp.${p.slug}.${r.id}.${seg}.${k}`, v, r.capital, false)}</span>` : "";
     return `<td class="num">${tokSpan(key, v)}${pct}</td>`;
   }
   if (m.unit.startsWith("bps")) return `<td class="num">${chk(key, "bps", fmtBps(v, 1))}%</td>`;
@@ -643,7 +644,7 @@ function cell(p: PoolData, r: RunData, seg: string, k: string): string {
 function metricsSection(p: PoolData): string {
   const keys = Object.keys(p.runs[0]?.metrics["full"] ?? {});
   const labelsBox = `<div class="grid2" style="margin:12px 0 16px">${(["EXACT", "ESTIMATED", "REANCHORING", "RATIO"] as const)
-    .map((l) => `<div class="card" id="label-${l}" style="padding:12px 14px">${chip(l)}<p class="small" style="margin:6px 0 0">${esc((LABEL_TIP[l] ?? "").replace(/^[A-Z]+: /, ""))}</p></div>`)
+    .map((l) => `<div class="card" id="label-${l}" style="padding:12px 14px">${chip(l)}<p class="small" style="margin:6px 0 0">${esc((LABEL_TIP[l] ?? "").replace(/^[A-Z]+: (.)/, (_m, c: string) => c.toUpperCase()))}</p></div>`)
     .join("")}</div>`;
   const tables = p.segments
     .map((seg) => {
@@ -677,7 +678,7 @@ function accountingSection(p: PoolData): string {
       const i = r.identity;
       const t = (f: string) => {
         const v = BigInt(i[f] ?? "0");
-        return `<td class="num">${tokSpan(`id.${sl}.${r.id}.${f}`, v)}<span class="pct">${pctSpan(`idp.${sl}.${r.id}.${f}`, v, r.capital)}</span></td>`;
+        return `<td class="num">${tokSpan(`id.${sl}.${r.id}.${f}`, v)}<span class="pct">${pctSpan(`idp.${sl}.${r.id}.${f}`, v, r.capital, false)}</span></td>`;
       };
       const n = (f: string) => `<td class="num">${chk(`id.${sl}.${r.id}.${f}`, "int", fmtInt(i[f] ?? "0"))}</td>`;
       return `<tr><th scope="row" style="text-transform:none;letter-spacing:0;font-size:.88rem;background:none;color:var(--text)"><span class="runhead">${swatch(r.hook, r.strategy)}${esc(r.id)}</span></th>${n("arbBlocks")}${n("violations")}${n("maxAbsDustWei")}${t("lpExFeeLoss")}${t("arbNetProfit")}${t("arbFeesPaid")}${hasPf ? t("arbProtocolFeesPaid") : ""}</tr>`;
