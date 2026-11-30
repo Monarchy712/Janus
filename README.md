@@ -7,7 +7,7 @@
 Janus rebuilds a real, hookless Uniswap v4 pool on a fresh local PoolManager from its on-chain events, proves the
 rebuild is exact (every swap, every checkpoint, no tolerances), and then replays the same event tape against a
 dynamic-fee **twin** pool carrying your hook and an LP strategy. It reports what the hook would have changed for LPs,
-with every number labelled by how much it can be trusted. It is a Foundry library plus a TypeScript CLI; it never
+with every number labelled by how much it can be trusted. It is a Foundry-based tool and CLI; it never
 sends a transaction.
 
 > **Read the [Assumptions and limitations](#assumptions-and-limitations) before quoting any result.** All benchmark
