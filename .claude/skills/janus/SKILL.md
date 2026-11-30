@@ -45,7 +45,9 @@ ls node_modules/.bin/tsx >/dev/null && echo npm-ok
 
 If submodules are missing, run:
 `git submodule update --init --depth 1 lib/forge-std lib/v4-core && git -C lib/v4-core submodule update --init --depth 1 lib/solmate`.
-If `node_modules` is missing, run `npm ci`. Run `forge build` once (about 20 s) if `out/` is missing or Solidity changed.
+If `node_modules` is missing, run `npm ci`. Run `forge build --no-lint` once (about 20 s) if `out/` is missing or
+Solidity changed. Plain `forge build` also prints about 2,300 lines of forge-lint style warnings for Janus' own code;
+the compiled output is identical, so use `--no-lint` and keep compile errors readable.
 
 ## Workflow 1: Quick tour (no RPC needed)
 
@@ -143,7 +145,8 @@ FixedFeeHook/CuratedRangeHook = `0x0800|0x0080|0x0040` = `0x08C0`. Show the user
 ### Step C: Place the hook and write the config
 
 1. Copy the hook into `examples/hooks/<Name>.sol` (compiled with the project via `script = "examples"`). Run
-   `forge build` and fix only compile errors in **their** file.
+   `forge build --no-lint` (about 20 s: adding a file recompiles the examples) and fix only compile errors in
+   **their** file.
 2. Prefer a **separate config** so the committed evidence (`reports/results.json`, `reports/tearsheet.json`) stays
    untouched. Create `janus.<name>.config.json` in the repo root with the same top-level fields as
    `janus.config.json`, an `outputs` block, the baseline run and the user's run:
@@ -197,6 +200,25 @@ headline from `results.json` (`headlines[]`, where `candidate` is your run id):
 
 Reference result for the bundled example (`step-static` in `janus.config.json`): Δ hedged LP PnL **+0.974 UNI**
 vs fixed-static (pre −0.492 / post +1.466), REANCHORING.
+
+### Clean up after a test
+
+The separate-config flow changes no tracked file: it only adds untracked files, and re-running `fixed-static`
+rewrites its raw export byte for byte. But while the hook file is in `examples/hooks/`, the committed configs give a
+**different** canonical hash (the code binding includes `examples/`, ADR-022). When the user is done, offer to remove
+what the test added (show the list and ask first; `<tape>` is the config's tape directory name):
+
+```bash
+git status --short                      # expect only ?? lines for the files below
+rm examples/hooks/<Name>.sol janus.<name>.config.json
+rm -r reports/<name>
+rm reports/raw/<tape>/<name>-*.jsonl reports/raw/<tape>/<name>-*.run.json
+git checkout -- reports site            # only if a tracked file shows as modified (e.g. tearsheet gitCommit)
+git status --short                      # must print nothing
+```
+
+Checked on 2026-12-01 with a copy of StepFeeHook: with the file present, `benchmark --config janus.config.json`
+printed `0x63e1181b…97dc`; after this cleanup it printed `0x371945ee…dfed` again.
 
 ## Workflow 3: A new pool (needs an archive RPC in `.env`)
 

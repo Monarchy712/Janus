@@ -1,7 +1,7 @@
 # Troubleshooting
 
 Read this when a `npm run janus -- …` or `forge` command exits non-zero or prints something unexpected. Always show
-the user the actual error lines (the CLI logs JSON lines to stderr, e.g. `{"level":"error","message":"…"}`), then the
+the user the actual error lines (the CLI logs JSON lines to stderr, e.g. `{"t":"…","event":"error","message":"…"}`), then the
 likely cause and fix. **Never paste or echo an RPC URL**, even if an error message contains one. Redact it as
 `<RPC_URL>`. Never fix a user's problem by editing `src/`, `test/`, `cli/`, `schemas/`, `foundry.toml`,
 `remappings.txt` or `lib/`. Explain the cause and ask.
@@ -105,7 +105,8 @@ Check the variable is set without printing it: `grep -c '^RPC_UNICHAIN=.\+' .env
 - **`STOP: the provider refused an archive request (personal token required)`** (exit 3) → the provider serves
   archive data only for recent blocks (Base PublicNode: ~60 days). The pool is too old for this endpoint.
 - **History span** → `pool validate` check `history span <= 5200000 blocks (ADR-008)` (Base: 2,592,000) fails, and
-  `swapCount: "not counted"`. The pool is older than ~60 days of blocks, so Janus won't build it. Pick a younger pool
+  `swapCount: "not counted"`. The pool is older than the span limit (Unichain ~60 days; Base 2,592,000 blocks, ≈6 days
+  at the observed 0.2 s block time, ADR-029), so Janus won't build it. Pick a younger pool
   (`npm run janus -- pool discover`).
 - **`pool validation did not pass; run \`pool validate\` first`** (tape build) → run validate. It must show `pass: true`.
 - **`StateView has no code at <block>; the extsload fallback is not implemented`** (checkpoints) → the pool predates
