@@ -244,6 +244,9 @@ anchoring arbitrageur, then calls the strategy once — strategies never see fut
 - **Protocol-fee replay is proven on real data** (pool 2: 2,686 swaps under a directional protocol fee, exact). The
   real tapes exercise EXACT_IN and EXACT_OUT only (LIMIT 0, ZERO_MOVE 0 in both histograms); LIMIT and ZERO_MOVE
   classification and Donate replay are still proven only by synthetic tests.
+- **Base block time.** Pool 2's block timestamps show ~0.2 s per block, not the 2 s assumed in `cli/lib/chains.ts`, so
+  its tape covers ~1.1 days (not ~11) and Base durations converted to blocks (the 60-day discovery window, 300-block
+  cooldowns) are ~10× shorter in time than stated. No replay or benchmark result depends on it (ADR-029).
 - **Two parameter rules are new for pool 2 (ADR-027).** k is rounded to an integer because the hook takes an integer:
   pool 2's raw value is 1.65, so k = 2, a coarse step (each tick of EWMA moves the fee by 2 pips on a 100-pip base).
   The BandRebalance width has a data-derived floor, max(10·tickSpacing, pre-benchmark p99 excursion within the
