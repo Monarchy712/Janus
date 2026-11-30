@@ -28,8 +28,8 @@ ADR-005). A second pool on Base, used as a protocol-fee stress test, is
 | Determinism | two calibration runs → raw hash `0x2191f069…a311` both times | `test/Calibrate.t.sol` |
 | FixedFeeHook twin | a dynamic-fee twin with a hook charging the historical fee reproduces the hookless replay exactly: 7,478 / 7,478 swaps, 15 / 15 checkpoints, same raw hash; only PoolId, hook address, gas and the stored `slot0.lpFee` differ | `test/Twin.t.sol`, ADR-010 |
 | Arbitrage accounting | for every arbitrage trade, LPs' ex-fee loss = arbitrageur's net profit + fees paid, within stated rounding (max 3 wei per token over 3,224 arbitrage blocks, 0 violations) | ADR-019 |
-| Reproducible report (R-01, E-01) | two full benchmark runs give the same canonical tearsheet hash, and so does a fresh clone with only the needed submodules, no RPC and no `.env`: **`0xfeebe6ff…92e6`**. The hash binds code content, not the git commit, so docs-only commits do not change it | `reports/tearsheet.json`, ADR-018, ADR-021–023 |
-| Tests | `forge test --no-match-contract Benchmark` → 83 passed (84 including the CLI-driven `BenchmarkTest`); `npm test` → 83 passed | CI |
+| Reproducible report (R-01, E-01) | two full benchmark runs give the same canonical tearsheet hash, and so does a fresh clone with only the needed submodules, no RPC and no `.env`: **`0x371945ee…dfed`**. The hash binds code content, not the git commit, so docs-only commits do not change it | `reports/tearsheet.json`, ADR-018, ADR-021–023 |
+| Tests | `forge test --no-match-contract Benchmark` → 83 passed (84 including the CLI-driven `BenchmarkTest`); `npm test` → 93 passed | CI |
 
 ## Quickstart (from a clean clone, no RPC needed)
 
@@ -60,7 +60,7 @@ npm run janus -- site
 After the submodules, `forge build` takes about 20 s, the Foundry tests about 15 s and the benchmark about 25 s.
 Then open `site/index.html` (the website, both pools; it works straight from disk) or the plain reports
 `reports/index.html` (pool 1) and `reports/pool2/index.html` (pool 2) in a browser. Each `benchmark` prints
-its canonical tearsheet hash (pool 1 `0xfeebe6ff…92e6`, pool 2 `0x2e37bd3b…3420`); run it twice, or in another clone
+its canonical tearsheet hash (pool 1 `0x371945ee…dfed`, pool 2 `0x0bb42d1c…be0b`); run it twice, or in another clone
 of the same code, and the hash is the same. Only the tearsheet files change
 relative to the committed files (it records the current git commit as an informational field); `results.json` and
 the raw exports come out byte-identical. A full `git clone --recurse-submodules` also works, just slower.
@@ -169,7 +169,7 @@ results below (exact calibration, exact twin) are the point, and the LP-strategy
 | Hookless calibration | **2,709 / 2,709 exact** (EXACT_IN 2,709, FAIL 0), 6 / 6 checkpoints incl. `protocolFee`, raw hash `0xbec8aef1…99f1`, two runs identical |
 | Protocol-fee replay | **2,686 swaps executed under the protocol fee** (1,469 zeroForOne, 1,217 oneForZero); every Swap `fee` field = 125 = 25 + 100 − ⌊25·100/1e6⌋ (combined fee, `Pool.sol:307`) |
 | FixedFeeHook twin | 2,709 / 2,709 identical incl. the combined fee, 6 / 6 checkpoints, same raw hash |
-| Benchmark | parameters derived by code from pre-benchmark swaps (`npm run janus -- params`, ADR-027): k = 2, EWMA_ref 143,588,817, width 1,537, margin 1,117; each run twice, byte-identical; canonical hash `0x2e37bd3b…3420` (`reports/pool2/tearsheet.json`) |
+| Benchmark | parameters derived by code from pre-benchmark swaps (`npm run janus -- params`, ADR-027): k = 2, EWMA_ref 143,588,817, width 1,537, margin 1,117; each run twice, byte-identical; canonical hash `0x0bb42d1c…be0b` (`reports/pool2/tearsheet.json`) |
 
 Blocks 62,853,800–63,113,253, anchored, budget 10% of active liquidity (≈0.226 WETH + 2.42M VIOR). VIOR at the
 historical price; arbitrage fees split between LPs and the protocol (ADR-026).

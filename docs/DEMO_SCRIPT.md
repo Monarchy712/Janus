@@ -1,25 +1,31 @@
 # Demo script (3 minutes)
 
-Prepare beforehand (not shown live): a terminal in the repo root with `forge build` and `npm ci` done, and
-`reports/index.html` open in a browser tab. Every command below finishes in seconds; no RPC is needed.
+Prepare beforehand (not shown live): the website open in a browser — <https://monarchy712.github.io/Janus/>, or
+`site/index.html` straight from disk after `npm run janus -- site` — and a terminal in the repo root with
+`forge build` and `npm ci` done. Every command below finishes in seconds; no RPC is needed. Section numbers refer to
+the website's table of contents.
 
-| Time | Step | Run / show | Point at | Say (one line) |
+| Time | Step | Show | Point at | Say (one line) |
 |---|---|---|---|---|
-| 0:00 | 1. The problem | README top | the tagline | "Hook authors ship without knowing how their hook would have done on real flow — simulators use made-up prices, and fork replays can't swap the hook in." |
-| 0:20 | 2. Real pool, real tape | `cat tapes/0x91891dfdad067e0b5e35d0ed2e8d965568c46e484619bda77ce6342a74dfb0e0/meta.json \| head -40` then `npm run janus -- tape verify --tape tapes/0x91891dfdad067e0b5e35d0ed2e8d965568c46e484619bda77ce6342a74dfb0e0` | `poolKey`, `events` (7,478 swaps), `tapeHash`; `"ok": true` | "This is the full history of a real hookless Uniswap v4 pool on Unichain — every event since Initialize, every block hash checked, verifiable offline." |
-| 0:45 | 3. Calibration | `npm run janus -- calibrate --tape tapes/0x91891dfdad067e0b5e35d0ed2e8d965568c46e484619bda77ce6342a74dfb0e0` | `modeHistogram` (EXACT_IN 6,673, EXACT_OUT 805, FAIL 0), `checkpointMismatches: 0`, `rawHash` | "We rebuild the pool on a fresh PoolManager and reproduce all 7,478 swaps and 15 on-chain state checkpoints exactly — no tolerances." |
-| 1:10 | 4. FixedFeeHook equivalence | `forge test --match-contract TwinTest -vv` | "swaps identical to history: 7478", twin rawHash = calibration rawHash, different PoolId | "Now a dynamic-fee twin pool with a hook that charges the historical fee: identical to history, so any difference later comes from the hook, not the harness." |
-| 1:30 | 5. CuratedRangeHook vs baseline | browser: report → labels banner, Prices chart (withdrawal marker), Headline, "Where LVR comes from" | +11.95 UNI for curated-static; the pre/post split (−0.01 vs +11.97); arbitrage = most of the LVR | "The volatility fee earns LPs more fees than it costs them in LVR — but almost all of it comes after a 91% liquidity withdrawal, so we report both regimes." |
-| 2:10 | 6. Bring your own hook | `sed -n '/"step-static"/,/}$/p' janus.config.json` and `head -25 examples/hooks/StepFeeHook.sol`; then `npm run janus -- benchmark --skip-forge` | the config block (artifact, flags, `$manager`); step-static row in the report (+0.97 UNI); the printed canonical hash | "A new hook is one Solidity file and one config entry — no Janus code changes — and every result is bound to a reproducible tearsheet hash, 0xfeeb…92e6." |
-| 2:40 | 7. Limitations | README "Assumptions and limitations" | the first four bullets | "Order flow is fixed, an arbitrageur re-anchors the price, and LVR is measured against the historical pool price — so these are counterfactuals with labels, not forecasts." |
+| 0:00 | 1. The problem | site header | the tagline, the two pool cards (main case, stress test) | "Hook authors ship without knowing how their hook would have done on real flow — simulators use made-up prices, and fork replays can't swap the hook in." |
+| 0:15 | 2. What Janus is | 02 Start here, 03 How Janus works | the three proof cards (7,478 / 7,478 swaps, 15 / 15 checkpoints, 1 hash from 2 runs); the 4-step flow | "Janus downloads a real pool's whole history, rebuilds the pool on a fresh local Uniswap v4, proves the rebuild exact, then replays the same history with your hook." |
+| 0:35 | 3. The proof | 05 Calibration proof; optionally `npm run janus -- calibrate --tape tapes/0x91891dfdad067e0b5e35d0ed2e8d965568c46e484619bda77ce6342a74dfb0e0` | mode histogram (EXACT_IN 6,673, EXACT_OUT 805, FAIL 0), "Show all 15 checkpoints", the FixedFeeHook equivalence callout | "Every swap and every on-chain checkpoint matches with no tolerance, and a twin running FixedFeeHook ends on the same hash — so any difference later comes from the hook, not the harness." |
+| 1:00 | 4. The result | 07 Results, CuratedRangeHook + StaticRange card | +11.952 UNI (+0.87% of initial capital), the decomposition bars, then the "Before withdrawal" / "After withdrawal" tabs (−0.014 vs +11.965) and the whale-withdrawal callout | "The volatility fee earns more in fees than it adds in LVR — but almost all of it comes after the dominant LP withdrew, so we always show both regimes." |
+| 1:30 | 5. Read the charts | 08 Charts | hover the price chart (twins on the real price band), toggle runs in the fees legend, the arbitrage panels | "Same colour per hook, same line style per strategy, everywhere; every total in the captions equals a metric in the table." |
+| 1:50 | 6. Same hook, two markets | 02 "Same hook, two markets" table; switch to pool 2 and open 05 | +11.952 UNI on pool 1 vs −9,382 VIOR on pool 2; on pool 2, the protocol-fee proof (2,686 swaps under the protocol fee, every fee field = 125 pips) | "The same hook helps on one pool and hurts on another — that is why you test against real history. And pool 2 proves protocol-fee replay on real data." |
+| 2:20 | 7. Bring your own hook and reproduce | 14 Try your own hook, then 13 Reproduce and verify; optionally `npm run janus -- benchmark --config janus.config.json` (about 25 s) | the StepFeeHook config block; the copyable commands and expected hashes | "A new hook is one Solidity file and one config entry, and anyone can rebuild every number here and get the same hash: 0x3719…dfed for pool 1." |
+| 2:45 | 8. Limitations | 11 Assumptions and limitations | the first four items | "Order flow is fixed, an arbitrageur re-anchors the price, and LVR is measured against the real pool's price — counterfactuals with labels, not forecasts." |
 
-If time allows, run the full `npm run janus -- benchmark --config janus.config.json` (about 25 s) instead of
-`--skip-forge`: it prints the same canonical hash, `0xfeebe6ff91474ae5ee107550bcfaa8c47559f5cd26cad4aa8cb4d55006de92e6`,
-as `reports/tearsheet.json` — the hash binds the code, so it does not depend on the commit or the machine.
+The full benchmark prints the canonical hashes recorded in the tearsheets — pool 1
+`0x371945eee806cd1cc100e217805935a766f7866b32ad5e96ff7a9eee85dcdfed` (`reports/tearsheet.json`), pool 2
+`0x0bb42d1c2d2e91d3a7e88a7830cb78cf083d47a4797b907daacb6b2fb23ebe0b` (`reports/pool2/tearsheet.json`,
+`--config janus.base.config.json`) — and the hash binds the code, so it does not depend on the commit or the machine.
 
-## Screenshots worth taking
+## Screenshots
 
-1. The terminal after `calibrate`: mode histogram with FAIL 0, 15 checkpoints, 0 mismatches.
-2. The terminal after `TwinTest -vv`: 7,478 identical swaps and the matching raw hashes.
-3. The report's top: labels banner plus the twin-vs-historical price chart with the withdrawal marker.
-4. The report's "Headline" and "Where LVR comes from" sections (Δ hedged PnL bars and the arbitrage identity table).
+In `docs/img/` (headless Chrome, from the committed `site/`):
+
+1. `site-desktop-light.png` — header, pool switcher, proof cards, "How to read this page in 30 seconds".
+2. `site-results-dark.png` — Results in dark mode: the whale-withdrawal callout and the CuratedRangeHook card.
+3. `site-pool2-protocol-fee.png` — pool 2's protocol-fee proof.
+4. `site-phone.png` — the top of the page at 390 px.
