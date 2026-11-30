@@ -1,0 +1,55 @@
+name: pages
+
+# Builds the static report website (ADR-028) from the committed results and deploys it to GitHub Pages.
+# Needs no RPC, no secrets and no Foundry: the site is rendered from committed JSON only.
+# Enable it once in the repository settings: Settings → Pages → Source: GitHub Actions.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: npm ci
+        run: npm ci
+
+      - name: build the site from the committed results
+        run: npm run janus -- site
+
+      - name: the committed site/ must equal the build (deterministic, ADR-028)
+        run: git diff --exit-code -- site/
+
+      - uses: actions/configure-pages@v6
+
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5

@@ -1,3 +1,5 @@
+> **Just want to see the results? [Open the live report](https://monarchy712.github.io/Janus/).**
+
 # Janus
 
 **Test a Uniswap v4 hook against real market history before you deploy it.**
@@ -52,10 +54,12 @@ npm run janus -- tape verify --tape tapes/0xa06fe0abc6419e4059e56db2c78ce38ebe94
 npm run janus -- calibrate --tape tapes/0xa06fe0abc6419e4059e56db2c78ce38ebe941af0932e52213a2a95d1bbad52ea
 npm run janus -- benchmark --config janus.base.config.json
 npm run janus -- report --input reports/pool2/results.json --output reports/pool2/index.html
+npm run janus -- site
 ```
 
 After the submodules, `forge build` takes about 20 s, the Foundry tests about 15 s and the benchmark about 25 s.
-Then open `reports/index.html` (pool 1) and `reports/pool2/index.html` (pool 2) in a browser. Each `benchmark` prints
+Then open `site/index.html` (the website, both pools; it works straight from disk) or the plain reports
+`reports/index.html` (pool 1) and `reports/pool2/index.html` (pool 2) in a browser. Each `benchmark` prints
 its canonical tearsheet hash (pool 1 `0xfeebe6ff…92e6`, pool 2 `0x2e37bd3b…3420`); run it twice, or in another clone
 of the same code, and the hash is the same. Only the tearsheet files change
 relative to the committed files (it records the current git commit as an informational field); `results.json` and
@@ -88,9 +92,33 @@ No Janus code changes are needed (ADR-020):
 3. Keep a FixedFeeHook run with the same strategy in the config (the baseline), then run `benchmark` and `report`.
    Your hook appears in the headline as Δ vs that baseline.
 
+## The website
+
+[monarchy712.github.io/Janus](https://monarchy712.github.io/Janus/) is the report for a first-time reader: what Janus
+is, the calibration proof, each hook against its baseline, charts, every metric with its label, the accounting check,
+limitations, a glossary and how to reproduce every hash. `npm run janus -- site` builds it into `site/` — one
+self-contained page per pool (`index.html` for HYPE/UNI, `base-weth-vior.html` for WETH/VIOR) — from the committed
+results only (ADR-028):
+
+- every number is read from the results, tearsheet, calibration, tape or raw-export JSON at build time;
+  `cli/test/site.test.ts` re-reads that JSON independently and checks each displayed number within its rounding;
+- next to each token result, its size as a percentage of the strategy's initial capital at the entry price
+  (labelled `RATIO`: a presentation ratio, not a metric);
+- no external requests (no CDN, fonts or runtime fetch; tested), works from `file://` and without JavaScript
+  (scripts add tooltips, legend toggles, tabs, copy buttons and the theme toggle), light and dark, 375 px and up;
+- deterministic: two builds are byte-identical and CI refuses a stale `site/`.
+
+`.github/workflows/pages.yml` rebuilds and deploys it on every push to `main` once Pages is enabled
+(Settings → Pages → Source: GitHub Actions).
+
+| | |
+|---|---|
+| ![Top of the report: proof cards and how to read the page](docs/img/site-desktop-light.png) | ![Results in dark mode: Δ hedged LP PnL with its decomposition](docs/img/site-results-dark.png) |
+| ![Pool 2: the protocol-fee proof on real data](docs/img/site-pool2-protocol-fee.png) | ![The report on a phone](docs/img/site-phone.png) |
+
 ## Reading the report
 
-`reports/index.html` (static, no scripts, light and dark mode):
+`reports/index.html`, the plain per-pool report that `npm run janus -- report` writes (static, no scripts, light and dark mode):
 
 - **Labels banner** — every result is `counterfactual`, `orderFlowFixed`, `anchored`, and LVR is `REANCHORING`.
 - **Prices** — each twin's price against the historical price, with the liquidity-withdrawal block marked.
@@ -244,6 +272,7 @@ counterfactual, an external reference-price CSV, and trace validation (cut in AD
 
 `src/` replay engine, hooks, strategies · `examples/hooks/` bring-your-own hooks · `test/` Foundry tests (calibration,
 twin, matrix, benchmark entry) · `cli/` TypeScript CLI and metrics · `tapes/` committed tape · `reports/` calibration,
-raw exports, results, tearsheet, HTML · `docs/` specs, decisions (ADR-000…027), developer guide, demo script.
+raw exports, results, tearsheet, HTML · `site/` the website (ADR-028) · `docs/` specs, decisions (ADR-000…029),
+developer guide, demo script, screenshots (`docs/img/`).
 
 License: MIT for Janus code; Uniswap v4-core files under BUSL-1.1 are compiled only for local tests (see `NOTICE.md`).

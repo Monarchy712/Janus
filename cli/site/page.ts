@@ -186,7 +186,7 @@ function crossPool(p: PoolData, pools: PoolData[]): string {
           return `<td class="num"><span class="${signCls(c.v)}">${tokSpan(`x.${q.slug}.${c.cand}`, c.v, true)} ${esc(q.sym1)}</span><span class="pct">${pctSpan(`xp.${q.slug}.${c.cand}`, c.v, c.cap)} of capital</span></td>`;
         })
         .join("");
-      return `<tr><th scope="row" style="text-transform:none;letter-spacing:0;font-size:.9rem;background:none;color:var(--text);white-space:normal">Pool ${q.index + 1}: ${esc(poolName(q))} <span class="sub">${esc(roleName(q))}</span></th>${tds}</tr>`;
+      return `<tr><th scope="row" style="text-transform:none;letter-spacing:0;font-size:.9rem;background:none;color:var(--text);white-space:normal">Pool ${q.index + 1} · ${esc(q.sym0)}/${esc(q.sym1)}<span class="sub">${esc(q.chain.label)}, ${esc(roleName(q))}</span></th>${tds}</tr>`;
     })
     .join("");
   const statics = pools.map((q) => cells.find((c) => c.pool === q && c.strategy === "StaticRange"));
@@ -199,7 +199,7 @@ function crossPool(p: PoolData, pools: PoolData[]): string {
   }
   return `<div class="card" style="margin-top:18px"><h3 style="margin-top:0">Same hook, two markets</h3>
 <p>${sentence} That is the point of Janus: a hook's value depends on the market it meets — here a volatility fee helped where volatility stayed high and hurt where it fell after entry — so test it against real history for your pool before deploying it.</p>
-<div class="tw"><table><caption class="cap">CuratedRangeHook vs the fixed-fee baseline, Δ hedged LP PnL <span class="sr-only">Δ hedged LP PnL of CuratedRangeHook versus FixedFeeHook, full window, per pool and strategy</span></caption><thead><tr><th scope="col">Pool</th>${strategies.map((s) => `<th scope="col" class="num">with ${esc(s)}</th>`).join("")}</tr></thead><tbody>${rows}</tbody></table></div>
+<div class="tw"><table><caption class="cap">CuratedRangeHook vs fixed fee: Δ hedged LP PnL <span class="sr-only">Δ hedged LP PnL of CuratedRangeHook versus FixedFeeHook, full window, per pool and strategy</span></caption><thead><tr><th scope="col">Pool</th>${strategies.map((s) => `<th scope="col" class="num">with ${esc(s)}</th>`).join("")}</tr></thead><tbody>${rows}</tbody></table></div>
 <p class="small muted" style="margin-top:8px">Δ ${T("hedged-pnl", "hedged LP PnL")}, full benchmark window, in each pool's quote token. Percentages: ${chip("RATIO")} of the baseline strategy's initial capital. Each pool's hook parameters were derived from that pool's own pre-benchmark swaps by the same code rules.</p></div>`;
 }
 
@@ -263,7 +263,7 @@ function poolSection(p: PoolData): string {
 <dt>${T("tick", "Tick")} spacing</dt><dd>${chk(`tsp.${sl}`, "int", fmtInt(k.tickSpacing))}</dd>
 <dt>Hook on the real pool</dt><dd>none (<code>${esc(shortHash(k.hooks, 4, 4))}</code>): a plain pool, which is what makes an exact rebuild possible</dd>
 <dt>Created</dt><dd>Initialize at block ${xlink(p, "block", p.init.bn, chk(`init.${sl}`, "int", fmtInt(p.init.bn)))}, transaction ${xlink(p, "tx", p.init.tx)}</dd>
-<dt>History (${T("tape")})</dt><dd>blocks ${chk(`from.${sl}`, "int", fmtInt(p.meta.fromBlock))} → ${chk(`to.${sl}`, "int", fmtInt(p.meta.toBlock))} (${fmtInt(span)} blocks; ${esc(fmtDuration(p.lastTs - p.firstTs))} from first to last event)</dd>
+<dt>History (${T("tape")})</dt><dd>blocks ${chk(`from.${sl}`, "int", fmtInt(p.meta.fromBlock))} → ${chk(`to.${sl}`, "int", fmtInt(p.meta.toBlock))} (${fmtInt(span)} blocks; ${esc(fmtDuration(p.lastTs - p.firstTs))} from first to last event, by block timestamps)</dd>
 <dt>Price over the tape</dt><dd>${pcText} from creation to the last swap (tick ${fmtInt(p.init.tick)} → ${fmtInt(p.lastTick)})</dd>
 <dt>Benchmark window</dt><dd>blocks ${chk(`bf.${sl}`, "int", fmtInt(p.benchFrom))} → ${fmtInt(p.tearsheet.tape.toBlock)} (the second half of the tape; the first half calibrates the hooks' parameters)</dd>
 <dt>Tape hash</dt><dd><code>${esc(shortHash(p.meta.tapeHash, 10, 8))}</code> ${copyBtn(p.meta.tapeHash)}</dd>
@@ -488,7 +488,7 @@ function chartFigure(p: PoolData, f: Figure, out: Record<string, unknown>): stri
   const marker = p.withdrawal ? { x: Number(p.withdrawal.block), label: "whale withdrawal" } : undefined;
   const { svg, geo } = lineChart(f.data, { id: f.id, label: f.title, kind: f.kind, unit: f.unit, summaryId: sumId, height: f.height, ...(marker ? { marker } : {}) }, styleOf);
   const g: ChartGeo = geo;
-  out[f.id] = { x: f.data.x, s: f.data.series.map((s) => ({ k: s.key, n: s.key === "historical" ? "historical" : s.key, y: s.y })), g, f: f.kind, u: f.unit };
+  out[f.id] = { x: f.data.x, s: f.data.series.map((s) => ({ k: s.key, n: s.key === "historical" ? "historical (real)" : runName(s), y: s.y })), g, f: f.kind, u: f.unit };
   const legend = f.data.series
     .map((s) => `<li data-k="${esc(s.key)}">${s.key === "historical" ? swatch("", "", true) : swatch(s.hook, s.strategy)}<span>${esc(s.key === "historical" ? s.name : `${runName(s)}`)}</span></li>`)
     .join("");
@@ -860,8 +860,8 @@ export function renderPage(p: PoolData, pools: PoolData[]): string {
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
-<header class="topbar"><div class="topbar-in"><a class="brand" href="#top">${LOGO}<span>Janus</span></a><span class="small muted">Pool ${p.index + 1} · ${esc(poolName(p))}</span><span class="spacer"></span>
-<div class="toplinks"><details class="toc-mobile"><summary class="btn">Contents</summary><nav class="toc-pop" aria-label="Table of contents (mobile)"><ol>${tocList}</ol></nav></details><a class="btn" href="#reproduce">Reproduce</a><button type="button" class="btn" id="theme-toggle" hidden><span class="tl">Theme</span></button></div></div></header>
+<header class="topbar"><div class="topbar-in"><a class="brand" href="#top">${LOGO}<span>Janus</span></a><span class="small muted pool-label">Pool ${p.index + 1} · ${esc(poolName(p))}</span><span class="spacer"></span>
+<div class="toplinks"><details class="toc-mobile"><summary class="btn">Contents</summary><nav class="toc-pop" aria-label="Table of contents (mobile)"><ol>${tocList}</ol></nav></details><a class="btn hide-sm" href="#reproduce">Reproduce</a><button type="button" class="btn" id="theme-toggle" hidden><span class="tl">Theme</span></button></div></div></header>
 <div class="wrap"><nav class="toc" aria-label="Table of contents"><p class="toc-h">On this page</p><ol>${tocList}</ol></nav>
 <main id="main">
 ${header(p, pools)}

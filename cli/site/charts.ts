@@ -62,7 +62,7 @@ export function fmtAxis(v: number, kind: AxisKind): string {
   if (kind === "sci") return a === 0 ? "0" : sign + a.toExponential(2).replace("e+", "e");
   if (a >= 1e9) return sign + (a / 1e9).toFixed(2) + "B";
   if (a >= 1e6) return sign + (a / 1e6).toFixed(2) + "M";
-  if (a >= 1e4) return sign + fmtInt(Math.round(a));
+  if (a >= 1e3) return sign + fmtInt(Math.round(a));
   if (a >= 100) return sign + a.toFixed(1);
   if (a >= 1) return sign + a.toFixed(kind === "price" ? 3 : 2);
   if (a === 0) return "0";
