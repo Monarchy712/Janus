@@ -43,7 +43,7 @@ ADR-005). A second pool on Base, used as a protocol-fee stress test, is
 | Checkpoints | **15 / 15 match exactly** against on-chain StateView (slot0, liquidity, fee growth, 97 tick records, 30 bitmap words, 16 positions) | same |
 | Determinism | two calibration runs → raw hash `0x2191f069…a311` both times | `test/Calibrate.t.sol` |
 | FixedFeeHook twin | a dynamic-fee twin with a hook charging the historical fee reproduces the hookless replay exactly: 7,478 / 7,478 swaps, 15 / 15 checkpoints, same raw hash; only PoolId, hook address, gas and the stored `slot0.lpFee` differ | `test/Twin.t.sol`, ADR-010 |
-| Arbitrage accounting | for every arbitrage trade, LPs' ex-fee loss = arbitrageur's net profit + fees paid, within stated rounding (max 3 wei per token over 3,224 arbitrage blocks, 0 violations) | ADR-019 |
+| Arbitrage accounting | for every arbitrage trade, LPs' ex-fee loss = arbitrageur's net profit + fees paid, within stated rounding (max 3 wei per token over 4,018 arbitrage blocks in 5 runs, 0 violations) | ADR-019 |
 | Reproducible report (R-01, E-01) | two full benchmark runs give the same canonical tearsheet hash, and so does a fresh clone with only the needed submodules, no RPC and no `.env`: **`0x371945ee…dfed`**. The hash binds code content, not the git commit, so docs-only commits do not change it | `reports/tearsheet.json`, ADR-018, ADR-021–023 |
 | Tests | `forge test --no-match-contract Benchmark` → 83 passed (84 including the CLI-driven `BenchmarkTest`); `npm test` → 93 passed | CI |
 
@@ -55,10 +55,10 @@ needed (forge-std, v4-core, and v4-core's solmate), fetched shallowly at their p
 here, instead of 16–18 minutes for a recursive clone that also pulls OpenZeppelin (ADR-023).
 
 ```bash
-git clone <repo-url> janus && cd janus
+git clone https://github.com/Monarchy712/Janus.git janus && cd janus
 git submodule update --init --depth 1 lib/forge-std lib/v4-core
 git -C lib/v4-core submodule update --init --depth 1 lib/solmate
-forge build
+forge build --no-lint
 forge test --no-match-contract Benchmark
 npm ci
 npm test
@@ -74,8 +74,12 @@ npm run janus -- site
 ```
 
 After the submodules, `forge build` takes about 20 s, the Foundry tests about 15 s and the benchmark about 25 s.
+`--no-lint` only skips Foundry 1.9.0's post-build style lints (about 2,300 lines of `warning[unsafe-typecast]`,
+`calls-loop` and similar on every build, not errors); the compiled output and every hash are the same with plain
+`forge build`.
 Then open `site/index.html` (the website, both pools; it works straight from disk) or the plain reports
-`reports/index.html` (pool 1) and `reports/pool2/index.html` (pool 2) in a browser. Each `benchmark` prints
+`reports/index.html` (pool 1) and `reports/pool2/index.html` (pool 2) in a browser (Linux: `xdg-open site/index.html`;
+macOS: `open site/index.html`). Each `benchmark` prints
 its canonical tearsheet hash (pool 1 `0x371945ee…dfed`, pool 2 `0x0bb42d1c…be0b`); run it twice, or in another clone
 of the same code, and the hash is the same. Only the tearsheet files change
 relative to the committed files (it records the current git commit as an informational field); `results.json` and
@@ -171,7 +175,8 @@ but widen the no-arbitrage band, so LPs' gross ex-fee loss (the LVR proxy) rises
 
 Uniswap v4 **WETH/VIOR, fee 0.01%, tick spacing 1, no hook** on Base (PoolId
 `0xa06fe0abc6419e4059e56db2c78ce38ebe941af0932e52213a2a95d1bbad52ea`; ADR-025). It is the only pool initialized in
-the endpoint's 60-day archive window that meets every rule **and** has swaps under a real, non-zero protocol fee
+the Base discovery window (2,592,000 blocks, nominally 60 days; ≈6 days at the observed block time, ADR-029) that
+meets every rule **and** has swaps under a real, non-zero protocol fee
 (`0x019019` = 25 pips each direction, set at event 25).
 
 **Read it as a stress test, not a representative market.** It is a freshly launched memecoin pair (VIOR is not a
@@ -256,7 +261,8 @@ anchoring arbitrageur, then calls the strategy once — strategies never see fut
   `gasPriceWei` in the config is an assumption used only for `rebalanceCostWei`.
 - **Two pools, two chains.** HYPE/UNI on Unichain and WETH/VIOR on Base (`--chain`, ADR-024). Tapes start at the
   pool's Initialize; both RPCs limit history (Unichain: 1,000-block logs; Base: archive only for ~60 days, 50,000-block
-  logs), so pools must be younger than ~60 days (ADR-008). Pool 2 is a thin launch pool with a non-well-known token.
+  logs), so pools must be younger than 5,200,000 blocks on Unichain (~60 days) and 2,592,000 blocks on Base (≈6 days
+  at the observed block time, ADR-029) (ADR-008). Pool 2 is a thin launch pool with a non-well-known token.
 - **Protocol-fee replay is proven on real data** (pool 2: 2,686 swaps under a directional protocol fee, exact). The
   real tapes exercise EXACT_IN and EXACT_OUT only (LIMIT 0, ZERO_MOVE 0 in both histograms); LIMIT and ZERO_MOVE
   classification and Donate replay are still proven only by synthetic tests.
@@ -283,6 +289,7 @@ anchoring arbitrageur, then calls the strategy once — strategies never see fut
 | return deltas (`*ReturnDelta` flags) | not supported |
 | hookData, signatures, tx.origin logic | not supported (Janus passes empty hookData) |
 | hooks holding tokens, async settlement, calls to external protocols | not supported |
+| imports from v4-periphery (`BaseHook`) or OpenZeppelin | does not compile as-is: only `v4-core/`, `solmate/` and `forge-std/` are remapped (ADR-023); port the hook to implement the `IHooks` functions directly, like `examples/hooks/StepFeeHook.sol` |
 
 Not implemented: packaging as a forge-installable library (`JanusTest.sol`), a curated-only background-liquidity
 counterfactual, an external reference-price CSV, and trace validation (cut in ADR-002).
@@ -290,7 +297,8 @@ counterfactual, an external reference-price CSV, and trace validation (cut in AD
 ## Repository
 
 `src/` replay engine, hooks, strategies · `examples/hooks/` bring-your-own hooks · `test/` Foundry tests (calibration,
-twin, matrix, benchmark entry) · `cli/` TypeScript CLI and metrics · `tapes/` committed tape · `reports/` calibration,
+twin, matrix, benchmark entry) · `cli/` TypeScript CLI and metrics · `tapes/` committed tapes (both pools and the
+synthetic fixture) · `reports/` calibration,
 raw exports, results, tearsheet, HTML · `site/` the website (ADR-028) · `docs/` specs, decisions (ADR-000…029),
 developer guide, demo script, screenshots (`docs/img/`).
 

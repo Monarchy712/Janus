@@ -4,7 +4,7 @@ Janus's own code is released under the MIT licence. Janus depends on third-party
 
 ## Uniswap v4-core (`lib/v4-core`, tag `v4.0.0`, commit `e50237c43811bd9b526eff40f26772152a42daba`)
 
-Some v4-core files are licensed under the Business Source License 1.1. Full licence text: [`lib/v4-core/licenses/BUSL_LICENSE`](lib/v4-core/licenses/BUSL_LICENSE) (upstream: <https://github.com/Uniswap/v4-core/blob/v4.0.0/licenses/BUSL_LICENSE>). Other files reference [`lib/v4-core/licenses/MIT_LICENSE`](lib/v4-core/licenses/MIT_LICENSE).
+Some v4-core files are licensed under the Business Source License 1.1. Full licence text: `lib/v4-core/licenses/BUSL_LICENSE` in a checkout with submodules (upstream: <https://github.com/Uniswap/v4-core/blob/v4.0.0/licenses/BUSL_LICENSE>). Other files reference `lib/v4-core/licenses/MIT_LICENSE` (upstream: <https://github.com/Uniswap/v4-core/blob/v4.0.0/licenses/MIT_LICENSE>).
 
 The "Parameters" block of `lib/v4-core/licenses/BUSL_LICENSE`, quoted verbatim:
 

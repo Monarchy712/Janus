@@ -1,15 +1,16 @@
 # Developer guide
 
-Everything below exists and was run on 2026-11-28. Commands are `npm run janus -- <command>`; the CLI logs JSON lines
+Everything below exists and was run on 2026-11-28 (`site`: 2026-12-01). Commands are `npm run janus -- <command>`; the CLI logs JSON lines
 to stderr and prints its result to stdout.
 
 ## Setup
 
 ```bash
-git clone <repo-url> janus && cd janus
+git clone https://github.com/Monarchy712/Janus.git janus && cd janus
 git submodule update --init --depth 1 lib/forge-std lib/v4-core   # only these and v4-core's solmate are needed
 git -C lib/v4-core submodule update --init --depth 1 lib/solmate
 forge build                                  # Foundry 1.9.0, solc 0.8.26; remappings only from remappings.txt (ADR-023)
+                                             # prints ~2,300 lines of forge-lint style warnings; --no-lint hides them (same output)
 npm ci                                       # Node >= 22.12
 cp .env.example .env                         # only for commands marked RPC; never commit .env
 ```
@@ -38,6 +39,7 @@ counts derived from days (discovery window, ADR-008 span, finality fallback) use
 | `calibrate --tape <dir>` | offline | runs `forge test --match-contract CalibrateTest` on the tape (hookless, swap classifier, two runs) → `reports/calibration/<tape>/{calibration.json, swaps.jsonl, checkpoints.jsonl, fails.jsonl}` |
 | `benchmark [--config janus.config.json] [--skip-forge]` | offline | one forge process per configured run (`BenchmarkTest`, replaying the config's `tape`), then metrics, headline and tearsheet → the config's `outputs` (default `reports/results.json`, `reports/tearsheet.json`; pool 2: `janus.base.config.json` → `reports/pool2/`); prints the canonical tearsheet hash. `--skip-forge` reuses existing raw exports |
 | `report [--input reports/results.json] [--output reports/index.html]` | offline | static HTML report with inline SVG |
+| `site [--out site] [--results <paths...>]` | offline | the static website (ADR-028) from the committed results, tearsheets, calibration, tape and raw exports: `site/index.html` (main pool) plus one page per further pool (`site/base-weth-vior.html`); default results `reports/results.json reports/pool2/results.json`, main pool first; deterministic (two builds are byte-identical) |
 
 `npm run fixture` regenerates `tapes/fixture` (the synthetic tape used by Solidity unit tests).
 
@@ -80,6 +82,7 @@ the README. Example: `examples/hooks/StepFeeHook.sol`.
 | `reports/results.json` | metrics per run and segment, arbitrage identity, headlines |
 | `reports/tearsheet.json` | schema `janus.tearsheet/0.1` (`schemas/tearsheet-v0.1.json`), canonical hash; binds code content via `tool.codeBinding`, `gitCommit` is informational (ADR-022) |
 | `reports/index.html` | the report |
+| `site/index.html`, `site/base-weth-vior.html` | the website (`npm run janus -- site`); CI's Pages workflow refuses a stale `site/` |
 
 ## Tests
 
@@ -95,4 +98,5 @@ tape / fixture) and `JANUS_RUN_JSON` (BenchmarkTest, set by the CLI).
 
 - Packaging Janus as a forge-installable library with a `JanusTest` base contract (cut in ADR-002).
 - The curated-only background-liquidity counterfactual for CuratedRangeHook.
-- External reference prices (`refPriceCsv`), trace validation, chains other than Unichain.
+- External reference prices (`refPriceCsv`), trace validation, chains other than Unichain and Base.
+- Base's `blockTimeSec` in `cli/lib/chains.ts` is 2 s, but the tape's timestamps show ~0.2 s per block (ADR-029).
