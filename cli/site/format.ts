@@ -30,8 +30,8 @@ function ratio(num: bigint, den: bigint, dp: number): { neg: boolean; text: stri
 /** Decimal places for a token amount: fewer as the magnitude grows, so every value stays readable. */
 export function tokenDp(wei: bigint): number {
   const a = wei < 0n ? -wei : wei;
-  if (a >= 1000n * E18) return 0;
-  if (a >= E18) return 3;
+  if (a === 0n || a >= 1000n * E18) return 0;
+  if (a >= E18 / 1000n) return 3;
   return 4;
 }
 

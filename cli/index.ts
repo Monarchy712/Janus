@@ -7,6 +7,8 @@ import { ArchiveError, buildCheckpoints } from "./commands/checkpoints.js";
 import { buildTape } from "./commands/tape-build.js";
 import { runBenchmark, SchemaError } from "./commands/benchmark.js";
 import { renderReport } from "./commands/report.js";
+import { buildSite } from "./site/build.js";
+import { DEFAULT_POOLS, type PoolSpec } from "./site/data.js";
 import { deriveParams, matrixConfig } from "./lib/params.js";
 import { runCalibrate } from "./commands/calibrate.js";
 import { verifyTape } from "./commands/tape-verify.js";
@@ -276,6 +278,22 @@ export function buildProgram(): Command {
       run(async () => {
         renderReport(o.input, o.output);
         process.stdout.write(o.output + "\n");
+        return ExitCode.OK;
+      }),
+    );
+
+  program
+    .command("site")
+    .description("Build the static website (site/index.html + one page per further pool) from the committed results and tearsheets (ADR-028)")
+    .option("--out <dir>", "output directory", "site")
+    .option("--results <paths...>", "results files, main pool first (default: reports/results.json reports/pool2/results.json)")
+    .action((o: { out: string; results?: string[] }) =>
+      run(async () => {
+        const specs: PoolSpec[] = o.results ? o.results.map((r, i) => ({ results: r, role: i === 0 ? "main" : "stress" })) : DEFAULT_POOLS;
+        for (const pg of buildSite(o.out, specs)) {
+          log("info", { message: "site page", file: pg.file, bytes: pg.bytes, pool: pg.pool });
+          process.stdout.write(pg.file + "\n");
+        }
         return ExitCode.OK;
       }),
     );
