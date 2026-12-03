@@ -36,6 +36,10 @@ git status --short
   up after a test"): a leftover file in `examples/hooks/` changes the benchmark's canonical hash.
 - Optional: `npm run -s janus -- …` hides npm's two-line `> janus@0.1.0 janus` banner. Each live command also prints
   JSON log lines on stderr (`calibrate.forge`, one `benchmark.forge` per run); that is expected.
+- Each command now ends with a one-line conclusion on stderr, only when it runs in a terminal (not when piped, in CI or
+  in tests; stdout is unchanged). Point at it on camera, for example
+  `✔ Calibration passed: 7,478 of 7,478 swaps reproduced exactly, 15/15 checkpoints match.` and
+  `✔ Benchmark done: CuratedRangeHook +11.95 UNI hedged vs FixedFeeHook, both StaticRange (estimate, REANCHORING).`
 - The explorer links on the site (Uniscan, BaseScan) can show a Cloudflare "Just a moment…" check the first time.
   Click one before recording, or avoid clicking them on camera.
 
@@ -49,12 +53,12 @@ git status --short
 | 1:00 | 4. The result | 07 Results, CuratedRangeHook + StaticRange card | +11.952 UNI (+0.87% of initial capital), the decomposition bars, then the "Before withdrawal" / "After withdrawal" tabs (−0.014 vs +11.965) and the whale-withdrawal callout | "The volatility fee earns more in fees than it adds in LVR — but almost all of it comes after the dominant LP withdrew, so we always show both regimes." |
 | 1:30 | 5. Read the charts | 08 Charts | hover the price chart (twins on the real price band), toggle runs in the fees legend, the arbitrage panels | "Same colour per hook, same line style per strategy, everywhere; every total in the captions equals a metric in the table." |
 | 1:50 | 6. Same hook, two markets | 02 "Same hook, two markets" table; switch to pool 2 and open 05 | +11.952 UNI on pool 1 vs −9,382 VIOR on pool 2; on pool 2, the protocol-fee proof (2,686 swaps under the protocol fee, every fee field = 125 pips) | "The same hook helps on one pool and hurts on another — that is why you test against real history. And pool 2 proves protocol-fee replay on real data." |
-| 2:20 | 7. Bring your own hook and reproduce | 14 Try your own hook, then 13 Reproduce and verify; optionally `npm run janus -- benchmark --config janus.config.json` (about 25 s) | the StepFeeHook config block; the copyable commands and expected hashes | "A new hook is one Solidity file and one config entry, and anyone can rebuild every number here and get the same hash: 0x3719…dfed for pool 1." |
+| 2:20 | 7. Bring your own hook and reproduce | 14 Try your own hook, then 13 Reproduce and verify; optionally `npm run janus -- benchmark --config janus.config.json` (about 25 s) | the StepFeeHook config block; the copyable commands and expected hashes | "A new hook is one Solidity file and one config entry, and anyone can rebuild every number here and get the same hash: 0x4e3e…59e0 for pool 1." |
 | 2:45 | 8. Limitations | 11 Assumptions and limitations | the first four items | "Order flow is fixed, an arbitrageur re-anchors the price, and LVR is measured against the real pool's price — counterfactuals with labels, not forecasts." |
 
 The full benchmark prints the canonical hashes recorded in the tearsheets — pool 1
-`0x371945eee806cd1cc100e217805935a766f7866b32ad5e96ff7a9eee85dcdfed` (`reports/tearsheet.json`), pool 2
-`0x0bb42d1c2d2e91d3a7e88a7830cb78cf083d47a4797b907daacb6b2fb23ebe0b` (`reports/pool2/tearsheet.json`,
+`0x4e3e97e87cb27ee34cc742f3579684598e072dd7eb1ac8cf1a6c033f449a59e0` (`reports/tearsheet.json`), pool 2
+`0x4ebe2ecef87679e818613246acc8819f2d8abd55f79136f3a2170ac64db17cbf` (`reports/pool2/tearsheet.json`,
 `--config janus.base.config.json`) — and the hash binds the code, so it does not depend on the commit or the machine.
 
 ## Screenshots

@@ -72,7 +72,7 @@ offline and uses the committed tapes.
    - Two runs give the same raw hash, so the replay is deterministic.
 4. **Benchmark** (5 forge runs, about 25 s; prints the canonical tearsheet hash):
    `npm run janus -- benchmark --config janus.config.json`
-   Expected hash: `0x371945eee806cd1cc100e217805935a766f7866b32ad5e96ff7a9eee85dcdfed`, but only while no code or
+   Expected hash: `0x4e3e97e87cb27ee34cc742f3579684598e072dd7eb1ac8cf1a6c033f449a59e0`, but only while no code or
    config has changed. Any edit to `src/ cli/ test/ examples/ schemas/`, `janus.config.json` and similar, committed or
    not, changes it by design (ADR-022). Docs-only edits don't.
 5. **Render** `npm run janus -- report` → `reports/index.html`, and `npm run janus -- site` → `site/index.html`
@@ -80,7 +80,7 @@ offline and uses the committed tapes.
    Offer to open one with `xdg-open` (Linux) or `open` (macOS) if they want.
 6. Optional pool 2 (Base, protocol-fee stress test): the same steps with
    `tapes/0xa06fe0abc6419e4059e56db2c78ce38ebe941af0932e52213a2a95d1bbad52ea`, `--config janus.base.config.json`
-   (hash `0x0bb42d1c…be0b`), and
+   (hash `0x4ebe2ece…7cbf`), and
    `npm run janus -- report --input reports/pool2/results.json --output reports/pool2/index.html`.
 
 Note: `benchmark` rewrites `reports/tearsheet.json` (its informational `gitCommit` field) even when nothing else changes.
@@ -218,7 +218,7 @@ git status --short                      # must print nothing
 ```
 
 Checked on 2026-12-01 with a copy of StepFeeHook: with the file present, `benchmark --config janus.config.json`
-printed `0x63e1181b…97dc`; after this cleanup it printed `0x371945ee…dfed` again.
+printed `0x63e1181b…97dc`; after this cleanup it printed the committed hash again.
 
 ## Workflow 3: A new pool (needs an archive RPC in `.env`)
 

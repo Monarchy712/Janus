@@ -95,7 +95,7 @@ per token within stated rounding (`|dust| ≤ 9n+3 wei`). `violations` must be "
   config, the benchmark config) and submodule pins (ADR-022). The same code + same tape gives the same hash, in any
   clone. Any code or config change, committed or not, changes it. Docs-only changes don't. `gitCommit` is
   informational and excluded.
-  Committed: pool 1 `0x371945ee…dfed`, pool 2 `0x0bb42d1c…be0b`.
+  Committed: pool 1 `0x4e3e97e8…59e0`, pool 2 `0x4ebe2ece…7cbf`.
 
 ## Limitations the user must not ignore
 

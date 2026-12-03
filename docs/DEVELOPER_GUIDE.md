@@ -1,7 +1,9 @@
 # Developer guide
 
 Everything below exists and was run on 2026-11-28 (`site`: 2026-12-01). Commands are `npm run janus -- <command>`; the CLI logs JSON lines
-to stderr and prints its result to stdout.
+to stderr and prints its result to stdout. In a terminal (stderr is a TTY), `tape verify`, `calibrate`, `benchmark`, `report`, `site`,
+`params`, `pool validate` and `rpc probe` also end with a plain ✔/✘ conclusion line on stderr, built from the values they
+return (`cli/lib/summary.ts`); piped, in CI or in tests nothing extra is printed and stdout is byte-identical.
 
 ## Setup
 
