@@ -15,6 +15,9 @@ import { verifyTape } from "./commands/tape-verify.js";
 import { loadDotEnv, rpcUrlFromEnv, UsageError } from "./lib/env.js";
 import { writeJson } from "./lib/files.js";
 import { errorMessage, log } from "./lib/log.js";
+import { benchmarkSummary, calibrateSummary, conclude, paramsSummary, probeSummary, reportSummary, siteSummary, validateSummary, verifySummary } from "./lib/summary.js";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { newFetcherState } from "./lib/logs.js";
 import { makeRpc, type Hex, type Rpc } from "./lib/rpc.js";
 import { chainByName, CHAIN_NAMES, maxHistorySpan, type ChainCfg } from "./lib/chains.js";
@@ -94,6 +97,7 @@ export function buildProgram(): Command {
         o.out ??= c.name === "unichain" ? "reports/rpc-probe.json" : `reports/rpc-probe-${c.name}.json`;
         writeJson(o.out, r);
         process.stdout.write(JSON.stringify(r, null, 2) + "\n");
+        conclude(probeSummary(r));
         if (!r.chainIdOk) return ExitCode.VALIDATION_FAILED;
         if (r.largestPoolFilteredGetLogsRange === null || (r.archive && !r.archive.ok)) return ExitCode.RPC_CAPABILITY;
         return ExitCode.OK;
@@ -114,6 +118,7 @@ export function buildProgram(): Command {
         const r = await validatePool(rpcFor(c), id, stateFor(c), { cacheDir: ".cache", chain: c });
         writeJson(o.out ?? `reports/validation/${id}.json`, r);
         process.stdout.write(JSON.stringify(r, null, 2) + "\n");
+        conclude(validateSummary(r));
         if (r.archive && !r.archive.ok) return ExitCode.RPC_CAPABILITY;
         return r.pass ? ExitCode.OK : ExitCode.VALIDATION_FAILED;
       }),
@@ -178,6 +183,7 @@ export function buildProgram(): Command {
         const c = chainArg(o.chain);
         const r = await verifyTape(o.tape, o.rpc ? rpcFor(c) : undefined);
         process.stdout.write(JSON.stringify(r, null, 2) + "\n");
+        conclude(verifySummary(r));
         return r.ok ? ExitCode.OK : ExitCode.VALIDATION_FAILED;
       }),
     );
@@ -218,9 +224,11 @@ export function buildProgram(): Command {
       run(async () => {
         const tapeDir = o.tape.replace(/\/+$/, "");
         const p = deriveParams(tapeDir);
-        writeJson(o.out ?? `reports/params/${p.tape}.json`, p);
+        const out = o.out ?? `reports/params/${p.tape}.json`;
+        writeJson(out, p);
         if (o.emitConfig) writeJson(o.emitConfig, matrixConfig(tapeDir, p, { results: o.results, tearsheet: o.tearsheet }));
         process.stdout.write(JSON.stringify(p, null, 2) + "\n");
+        conclude(paramsSummary(p, out, o.emitConfig));
         return ExitCode.OK;
       }),
     );
@@ -244,8 +252,10 @@ export function buildProgram(): Command {
         );
         if (!r.passed) {
           process.stderr.write(r.stdout.slice(-3000));
+          conclude(calibrateSummary(false, s, r.report));
           return ExitCode.CALIBRATION_FAIL;
         }
+        conclude(calibrateSummary(true, s, r.report));
         return ExitCode.OK;
       }),
     );
@@ -257,8 +267,14 @@ export function buildProgram(): Command {
     .action((o: { config: string; skipForge: boolean }) =>
       run(async () => {
         try {
-          const { tearsheet } = runBenchmark(o.config, { skipForge: o.skipForge });
+          const { results, tearsheet } = runBenchmark(o.config, { skipForge: o.skipForge });
           process.stdout.write(JSON.stringify({ canonicalTearsheetHash: tearsheet.hashes.canonicalTearsheetHash }) + "\n");
+          if (process.stderr.isTTY) {
+            // token1's decimals, for a readable amount: from the tape's meta.json, the file the benchmark itself read
+            const meta = JSON.parse(readFileSync(join(results.config.tape, "meta.json"), "utf8")) as { tokens: { decimals: string }[] };
+            const resultsPath = results.config.outputs?.results ?? "reports/results.json";
+            conclude(benchmarkSummary(results, Number(meta.tokens[1]!.decimals), resultsPath));
+          }
           return ExitCode.OK;
         } catch (e) {
           if (e instanceof SchemaError) {
@@ -278,6 +294,7 @@ export function buildProgram(): Command {
       run(async () => {
         renderReport(o.input, o.output);
         process.stdout.write(o.output + "\n");
+        conclude(reportSummary(o.output));
         return ExitCode.OK;
       }),
     );
@@ -290,10 +307,12 @@ export function buildProgram(): Command {
     .action((o: { out: string; results?: string[] }) =>
       run(async () => {
         const specs: PoolSpec[] = o.results ? o.results.map((r, i) => ({ results: r, role: i === 0 ? "main" : "stress" })) : DEFAULT_POOLS;
-        for (const pg of buildSite(o.out, specs)) {
+        const pages = buildSite(o.out, specs);
+        for (const pg of pages) {
           log("info", { message: "site page", file: pg.file, bytes: pg.bytes, pool: pg.pool });
           process.stdout.write(pg.file + "\n");
         }
+        conclude(siteSummary(pages.map((pg) => pg.file), o.out));
         return ExitCode.OK;
       }),
     );
