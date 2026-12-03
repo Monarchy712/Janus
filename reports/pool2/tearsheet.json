@@ -2,11 +2,11 @@
   "schema": "janus.tearsheet/0.1",
   "tool": {
     "version": "0.1.0",
-    "gitCommit": "0afc3dd9766d77705750c4ed22d92ddbab2db6f7",
+    "gitCommit": "16eb6d74ef673cdbe27f061edef0b180a0f5ed82",
     "codeBinding": {
       "paths": {
         "src": "65c0cd987a4997e5a06569695fc5e4cbe2740373",
-        "cli": "88b43b2f056de219d867630de290ddaa6d8756cb",
+        "cli": "d7cefffd8dc1c9fb903c5c4a309e135498668929",
         "test": "3585c741126a6dbc47c69d537e622ec162a72411",
         "examples": "f70e12ae741aea0501327fc545f41b573f620837",
         "schemas": "20a9a35973af1112739c2d54dd3ee95dead76640",
@@ -1021,6 +1021,6 @@
     "lvr": "REANCHORING (LVR proxy vs historical pool price, not true LVR)"
   },
   "hashes": {
-    "canonicalTearsheetHash": "0x0bb42d1c2d2e91d3a7e88a7830cb78cf083d47a4797b907daacb6b2fb23ebe0b"
+    "canonicalTearsheetHash": "0x4ebe2ecef87679e818613246acc8819f2d8abd55f79136f3a2170ac64db17cbf"
   }
 }
